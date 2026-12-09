@@ -44,6 +44,10 @@ async function runLive() {
     setLiveHint("Сначала запустите конвейер");
     return;
   }
+  if (src.kind === "contours") {
+    setLiveHint("Для контуров используйте запуск конвейера");
+    return;
+  }
   const seq = ++App.liveSeq;
   const target = App.activeViewer && App.viewers.includes(App.activeViewer)
     ? App.activeViewer

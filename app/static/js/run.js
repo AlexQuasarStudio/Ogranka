@@ -149,7 +149,8 @@ function setFolderSources(sources) {
   App.uploading = false;
   App.sources = sources;
   App.liveSource = sources[0];
-  $("fileName").textContent = `папка: ${sources.length}`;
+  const contours = sources.length && sources[0].kind === "contours";
+  $("fileName").textContent = contours ? `контуры: ${sources.length}` : `папка: ${sources.length}`;
   $("harm").value = 32;
   document.querySelectorAll(".demo").forEach((x) => x.classList.remove("active"));
   $("statusText").textContent = "Папка выбрана";
@@ -160,7 +161,7 @@ async function loadFolder(path) {
   showProgress("Сканирование папки", path);
   try {
     const j = await apiPost("/api/folder", { path });
-    if (!j.sources || !j.sources.length) throw new Error("в папке нет файлов .obj или .txt");
+    if (!j.sources || !j.sources.length) throw new Error("в папке нет моделей или контуров");
     setFolderSources(j.sources);
   } catch (e) {
     showProgressError(e.message);

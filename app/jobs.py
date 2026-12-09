@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 import paths
-from core import pipeline
+from core import pipeline, real_contours
 from core.variants import ModelSections
 from platform_ui import console_print
 from sources import prepare_source, quality
@@ -23,7 +23,7 @@ STATE: dict = {"job": None, "models": None}
 
 METHOD_NAMES = {"none": "без сглаживания", "fft": "Фурье+МНК", "uni": "соседи"}
 MAX_WORKERS = 4
-EMPTY_METRICS = {"mse": None, "rmse": None, "dmax": None}
+EMPTY_METRICS = {"mse": None, "rmse": None, "dmax": None, "mean": None, "p95": None, "volume_error": None}
 
 
 # ---------------------------------------------------------------- параметры
@@ -257,7 +257,152 @@ def _run_variant(mi, vi, rv, method, sections: ModelSections, p: RunParams, repo
     return out
 
 
+
+def _contour_quality(metrics: dict, ref_v) -> str | None:
+    if not metrics or metrics.get("rmse") is None or ref_v is None:
+        return None
+    span = float(np.linalg.norm(np.ptp(ref_v, axis=0)))
+    if span <= 0:
+        return None
+    rel = float(metrics["rmse"]) / span
+    if rel <= 0.01:
+        return "good"
+    if rel <= 0.03:
+        return "medium"
+    return "bad"
+
+
+def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
+    base = mi / n_models
+    span = 1.0 / n_models
+    path = source.get("path")
+    if not path:
+        raise ValueError("не указан файл контуров")
+    title = source.get("name") or "контуры"
+
+    def report(text, frac, detail=None):
+        stage(
+            f"Модель {mi + 1}/{n_models}: {text}",
+            base + span * max(0.0, min(1.0, frac)),
+            detail=detail or title,
+            model=mi + 1,
+            models=n_models,
+        )
+
+    report("чтение контуров", 0.04)
+    contours = real_contours.parse_contours(path)
+    total_points = int(sum(len(points) for _, points in contours))
+    ref_path = source.get("ref")
+    ref_v = ref_f = None
+    if ref_path and os.path.isfile(ref_path):
+        try:
+            ref_v, ref_f = real_contours.load_reference(ref_path)
+        except Exception:
+            ref_v = ref_f = None
+    methods = [m for m in p.methods if m in METHOD_NAMES] or ["none"]
+    results = []
+    if ref_v is not None:
+        results.append({
+            "id": f"m{mi}:ref",
+            "label": "Эталон OBJ",
+            "kind": "ref",
+            "mesh": mesh_payload(ref_v, ref_f),
+            "metrics": {"mse": 0.0, "rmse": 0.0, "dmax": 0.0},
+            "quality": "ref",
+            "vertices": int(len(ref_v)),
+            "faces": int(len(ref_f)),
+            "points": int(len(ref_v)),
+            "time": 0.0,
+        })
+    for vi, method in enumerate(methods):
+        report(f"контуры · {METHOD_NAMES[method]}", 0.08 + 0.82 * vi / max(1, len(methods)))
+        started = time.time()
+        try:
+            verts, faces, used = real_contours.visual_hull(
+                contours, method,
+                harmonics=max(1, p.harmonics), window=max(1, p.window),
+                layers=max(80, p.layers), max_points=800,
+            )
+        except Exception as exc:
+            results.append({
+                "id": f"m{mi}:c{vi}",
+                "label": f"контуры · {METHOD_NAMES[method]}",
+                "kind": "fail",
+                "mesh": None,
+                "error": str(exc),
+                "metrics": dict(EMPTY_METRICS),
+                "quality": None,
+                "vertices": 0,
+                "faces": 0,
+                "points": total_points,
+                "time": round(time.time() - started, 2),
+            })
+            continue
+        metrics = {}
+        if ref_v is not None and ref_f is not None:
+            try:
+                metrics = real_contours.surface_metrics(verts, faces, ref_v, ref_f)
+            except Exception as exc:
+                console_print("Метрики контуров не посчитаны:", exc)
+        results.append({
+            "id": f"m{mi}:c{vi}",
+            "label": f"контуры · {METHOD_NAMES[method]}",
+            "kind": "real",
+            "mesh": mesh_payload(verts, faces),
+            "metrics": {
+                "mse": metrics.get("mse"),
+                "rmse": metrics.get("rmse"),
+                "dmax": metrics.get("dmax"),
+                "mean": metrics.get("mean"),
+                "p95": metrics.get("p95"),
+                "volume_error": metrics.get("volume_error"),
+            },
+            "quality": _contour_quality(metrics, ref_v),
+            "vertices": int(len(verts)),
+            "faces": int(len(faces)),
+            "points": total_points,
+            "time": round(time.time() - started, 2),
+            "layers": used,
+        })
+        if p.minimal:
+            try:
+                mp = pipeline.minimal_polyhedron(
+                    verts, angle_tol_deg=p.angle, loss_target=p.loss, hull=(verts, faces)
+                )
+                mv, mf = pipeline.polygons_to_mesh(mp["polygons"])
+                mm = {}
+                if ref_v is not None and ref_f is not None:
+                    mm = real_contours.surface_metrics(mv, mf, ref_v, ref_f)
+                results.append({
+                    "id": f"m{mi}:c{vi}m",
+                    "label": f"контуры · {METHOD_NAMES[method]} · мин. многогранник",
+                    "kind": "min",
+                    "mesh": mesh_payload(mv, mf),
+                    "metrics": {
+                        "mse": mm.get("mse"),
+                        "rmse": mm.get("rmse"),
+                        "dmax": mm.get("dmax"),
+                        "mean": mm.get("mean"),
+                        "p95": mm.get("p95"),
+                        "volume_error": mm.get("volume_error"),
+                    },
+                    "quality": _contour_quality(mm, ref_v),
+                    "vertices": int(mp["vertices"]),
+                    "faces": int(mp["faces"]),
+                    "points": total_points,
+                    "time": round(time.time() - started, 2),
+                    "layers": used,
+                    "min_pct": round(float(mp.get("pct") or 0.0), 2),
+                })
+            except Exception as exc:
+                console_print("Минимальный многогранник контуров не построен:", exc)
+    report("контуры готовы", 0.96)
+    return title, results
+
+
 def _run_model(mi, n_models, source, p: RunParams) -> tuple[str, list]:
+    if source.get("kind") == "contours":
+        return _run_contours(mi, n_models, source, p)
     base = mi / n_models
     span = 1.0 / n_models
     hint = source.get("name") or "модель"
@@ -559,13 +704,14 @@ def csv_text() -> str:
         models = list(STATE["models"] or [])
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["модель", "вариант", "качество", "MSE", "RMSE", "d_max", "вершин", "граней", "точек", "время, с"])
+    w.writerow(["модель", "вариант", "качество", "MSE", "RMSE", "d_max", "δV, %", "вершин", "граней", "точек", "время, с"])
     for model in models:
         for r in model["results"]:
             m = r.get("metrics") or {}
             w.writerow([
                 model["name"], r["label"], r.get("quality"),
                 m.get("mse"), m.get("rmse"), m.get("dmax"),
+                round(m["volume_error"] * 100, 4) if m.get("volume_error") is not None else None,
                 r.get("vertices"), r.get("faces"), r.get("points"), r.get("time"),
             ])
     return buf.getvalue()

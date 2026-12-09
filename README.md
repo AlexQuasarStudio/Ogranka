@@ -11,8 +11,8 @@
 
 ## Что лежит в репозитории
 
-- `Dyachenko_AM.pdf` — собранная курсовая работа (35 страниц).
-- `point-cloud-3d-recovery.pptx` — презентация (25 слайдов).
+- `Dyachenko_AM.pdf` — собранная курсовая работа (39 страниц).
+- `point-cloud-3d-recovery.pptx` — презентация (27 слайдов).
 - `Отчет/` — LaTeX-исходник отчёта, рисунки и скрипт сборки коллажей.
 - `app/` — приложение «Огранка»: полный конвейер в интерактивном окне.
 - `reconstruct3D/` — 3D-эксперименты: сечения, шум, сглаживание,
@@ -33,7 +33,12 @@
 6. Минимальный многогранник получается квадратичной декцимацией (в приложении — компактная библиотека fast-simplification);
    после декцимации оболочка перестраивается, а вершины возвращаются на
    плоскости исходных фасетов, чтобы убрать уступы на плоских гранях.
-7. Качество сравнивается с эталоном по MSE, RMSE и `d_max`.
+7. Для реальных моделей используется отдельный конвейер: уже зашумлённые
+   контуры не портятся повторным шумом, а по каждому слою строится
+   пересечение полос (визуальный конус); сглаживание — Фурье + МНК или
+   скользящее среднее.
+8. Качество сравнивается с эталонным OBJ по MSE, RMSE, `d_max`, `p95` и
+   относительной ошибке объёма `δV`.
 
 ## Быстрый старт
 
@@ -94,8 +99,8 @@ python3 export3D_obj.py          # выгрузка OBJ
 
 | Путь | Назначение |
 |---|---|
-| `Dyachenko_AM.pdf` | Собранная курсовая работа, 35 страниц |
-| `point-cloud-3d-recovery.pptx` | Презентация, 25 слайдов |
+| `Dyachenko_AM.pdf` | Собранная курсовая работа, 39 страниц |
+| `point-cloud-3d-recovery.pptx` | Презентация, 27 слайдов |
 | `deck.js` | Исходник презентации (PptxGenJS) |
 | `img/` | Картинки и фоны для презентации |
 | `build_report.sh` | Сборка PDF в корень: два прохода во временном каталоге |
@@ -106,7 +111,8 @@ python3 export3D_obj.py          # выгрузка OBJ
 | `.github/workflows/release.yml` | Сборка и публикация релиза при push в `main` и по тегу `v*` |
 | `release-notes/` | Тексты релизов для GitHub Releases |
 | `docs/SIGNING.md` | Подпись и notarization: требования и команды |
-| `docs/benchmark-real.md` | Сводка метрик на реальных моделях |
+| `docs/benchmark-real.md` | Метрики на реальных контурах и эталонных OBJ |
+| `docs/contour-deviations.md` | Худшие контуры по отклонению от эталона |
 | `Отчет/` | LaTeX-исходник, рисунки, `make_collages.py` |
 | `Отчет/Dyachenko_AM.tex` | Основной текст курсовой |
 | `Отчет/fig*.png`, `Отчет/app_ui.jpg` | Рисунки для отчёта |
@@ -127,7 +133,7 @@ python3 export3D_obj.py          # выгрузка OBJ
 | `app/ogranka.spec` | Единый PyInstaller-спек для macOS, Windows и Linux |
 | `app/core/pipeline.py` | Публичный фасад вычислительного ядра |
 | `app/core/variants.py` | Сечения модели, шум, сглаживание, точки — общая часть конвейера и предпросмотра |
-| `app/core/geometry.py`, `denoise.py`, `simplify.py`, `minimal.py`, `metrics.py` | Геометрия, сглаживание, QEM, минимальный многогранник, метрики |
+| `app/core/geometry.py`, `denoise.py`, `simplify.py`, `minimal.py`, `metrics.py`, `real_contours.py` | Геометрия, сглаживание, QEM, минимальный многогранник, метрики, реальные контуры |
 | `app/static/` | Интерфейс: HTML, CSS, JS, локальный three.js |
 | `app/static/app.js` | Запуск интерфейса: тема, связи элементов, горячие клавиши |
 | `app/static/js/` | `core.js`, `viewer.js`, `results.js`, `run.js`, `live.js`, `releases.js`, `shot.js`, `tour.js` |
@@ -144,14 +150,18 @@ python3 export3D_obj.py          # выгрузка OBJ
 | `reconstruct3D/minimal3D.py` | Автоматический минимальный многогранник |
 | `reconstruct3D/visualize_minimal3D.py` | Рисунки и GIF минимальных многогранников |
 | `reconstruct3D/levels_collage.py` | Коллаж 6 тел × 6 уровней упрощения |
-| `reconstruct3D/real_data3D.py` | Конвейер для реальных моделей |
-| `reconstruct3D/benchmark_real.py` | Сводка ошибок и устойчивости к шуму на реальных данных |
+| `reconstruct3D/real_data3D.py` | Ранний конвейер для реальных моделей (старая постановка с r8/r80) |
+| `reconstruct3D/benchmark_real.py` | Ранняя сводка ошибок на реальных данных |
+| `reconstruct3D/render_real_contours.py` | Рисунки восстановления по готовым контурам |
+| `reconstruct3D/render_real_scheme.py` | Схема полос и сечения |
+| `reconstruct3D/compare_real_contours.py` | Попарное сравнение контуров с эталонными силуэтами |
+| `reconstruct3D/render_contour_overlay.py` | Крупное наложение худших контуров на эталон |
 | `reconstruct3D/export3D_obj.py` | Экспорт оболочек и многогранников в OBJ |
 | `reconstruct3D/view3D.py` | Просмотр OBJ в окне с вращением |
 | `reconstruct3D/data3D/` | Синтетические точечные данные |
 | `reconstruct3D/data3D_real/` | Данные реальных моделей |
 | `reconstruct3D/out3D/`, `out3D_real/` | Результаты экспериментов (не в git) |
-| `reconstruct3D/real_data/` | Исходные OBJ сканера (не в git) |
+| `reconstruct3D/real_data/` | Контуры `shadow/AllMergedContours` и эталонные OBJ (не в git) |
 | `denoise.py`, `denoise_FFT.py`, `denoise_uniform.py` | 2D-сглаживание |
 | `reconstruct.py`, `compare.py`, `visualize.py` | 2D-восстановление и сравнение |
 | `Огранка.app`, `Ogranka.exe` | Локальные сборки (не в git) |
@@ -165,7 +175,7 @@ python3 export3D_obj.py          # выгрузка OBJ
 - `app/build/`, `app/dist/`, `app/dist_new/`, `app/build_linux/`,
   `app/dist_linux/` — промежуточные артефакты PyInstaller.
 - `app/version_info.txt`, `app/build_info.py` — генерируются перед сборкой.
-- `reconstruct3D/real_data/` — сырые OBJ со сканера (179 МБ).
+- `reconstruct3D/real_data/` — реальные контуры и эталонные OBJ (не в git).
 - `reconstruct3D/out3D/`, `out3D_real/` — результаты экспериментов;
   воспроизводятся скриптами.
 - `app/runs/`, `app/uploads/`, `__pycache__/`, `.DS_Store`.

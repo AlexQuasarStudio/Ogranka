@@ -579,49 +579,129 @@ async function main() {
   K.addFooter(sLevels, 20);
   finish(sLevels);
 
-  // 21 — Реальные данные
+  // 21 — Реальные данные: что дано
   const s20 = pptx.addSlide();
   s20.background = { color: P.bg };
-  K.addHeader(s20, "Реальные данные", "Три модели сканера");
-  const stones = [
-    ["real1", "Образец 1", "552 вершины · 278 граней"],
-    ["real2", "Образец 2", "436 вершин · 220 граней"],
-    ["real3", "Образец 3", "490 вершин · 247 граней"],
-  ];
-  const wS = 2.4, gS = 0.45, xS = (13.33 - (3 * wS + 2 * gS)) / 2;
-  for (const [i, [b, t, cap]] of stones.entries()) {
-    const x = xS + i * (wS + gS);
-    s20.addImage(H.imageSizingCrop(path.join(IMG, `deck_true_${b}.png`), x, 1.45, wS, wS));
-    s20.addText(t, { x, y: 3.9, w: wS, h: 0.3, fontFace: FONT, fontSize: 12, bold: true, color: P.accent, align: "center", valign: "top" });
-    s20.addText(cap, { x, y: 4.22, w: wS, h: 0.3, fontFace: FONT, fontSize: 10, color: P.muted, align: "center", valign: "top" });
+  K.addHeader(s20, "Реальные данные", "Три модели, контуры и эталонные OBJ");
+  const refNames = ["Образец 1", "Образец 2", "Образец 3"];
+  for (let i = 0; i < 3; i += 1) {
+    const x = 0.55 + i * 2.15;
+    s20.addImage(H.imageSizingContain(path.join(IMG, `deck_ref_${i + 1}.png`), x, 1.35, 2.0, 1.9));
+    s20.addText(refNames[i], { x, y: 3.15, w: 2.0, h: 0.3, fontFace: FONT, fontSize: 10.5, bold: true, color: P.accent, align: "center", valign: "top" });
   }
-  s20.addText("Корона вверх, высота нормирована к 3; 60 слоёв × 720 направлений (0.5°).", {
-    x: 0.9, y: 4.55, w: 11.5, h: 0.35, fontFace: FONT, fontSize: 12, color: P.ink, align: "center", valign: "top",
+  K.card(s20, 7.25, 1.35, 5.5, 2.45, CARD);
+  s20.addText("Что дано", { x: 7.6, y: 1.6, w: 4.8, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
+  bullets(s20, [
+    "3 модели: 200 / 400 / 400 контуров",
+    "734–1345 точек на контур",
+    "80 слоёв по z",
+    "шум уже в данных, эталон — OBJ",
+  ], { x: 7.6, y: 2.1, w: 4.8, h: 1.5, marginLeft: 0.25, fontSize: 11.5 });
+  K.card(s20, 0.55, 4.55, 12.2, 2.0, CARD);
+  s20.addText("Контуры не генерируются заново и дополнительный шум не вносится: ошибка реального сканера может быть неравномерной и негауссовой.", {
+    x: 0.9, y: 4.75, w: 11.5, h: 0.55, fontFace: FONT, fontSize: 12.5, color: P.ink, align: "center", valign: "top",
   });
-  K.card(s20, 0.6, 5.0, 12.1, 1.55, CARD);
-  s20.addText("Сечения содержат 8–217 вершин (микро-грани сканера). Поэтому режим максимумов даёт 3–4 точки на слой (MSE 0.12 и 0.077), а восстановление выполняется как пересечение полуплоскостей: MSE 1e-13 на точных данных.\nНа рисунках — минимальные многогранники (auto-режим); все варианты выгружены в OBJ.", {
-    x: 1.0, y: 5.15, w: 11.3, h: 1.3, fontFace: FONT, fontSize: 12, color: P.ink, align: "center", valign: "top",
+  s20.addText("Для каждого угла α: u = x sin α + y cos α; на высоте z контур даёт отрезок [u⁻, u⁺].", {
+    x: 0.9, y: 5.55, w: 11.5, h: 0.55, fontFace: FONT, fontSize: 12.5, color: P.accent, align: "center", valign: "top",
   });
   K.addFooter(s20, 21);
   finish(s20);
 
-  // 21 — Реальные данные: результаты
+  // 22 — Реальные данные: результаты
   const s21 = pptx.addSlide();
   s21.background = { color: P.bg };
-  K.addHeader(s21, "Реальные данные: восстановление", "Фурье + МНК после обобщённого восстановления");
-  const wR = 2.3, gR = 0.25, xR = (13.33 - (3 * wR + 2 * gR)) / 2;
-  for (const [r, v] of ["fft_r8", "fft_r80"].entries()) {
-    const y = 1.4 + r * 2.45;
-    s21.addText(v === "fft_r8" ? "r8" : "r80", { x: 0.5, y: y + 0.9, w: 2.2, h: 0.4, fontFace: FONT, fontSize: 14, bold: true, color: P.accent, align: "right", valign: "top" });
-    for (const [c, b] of ["real1", "real2", "real3"].entries()) {
-      s21.addImage(H.imageSizingCrop(path.join(IMG, `deck_real_${b}_${v}.png`), xR + c * (wR + gR), y, wR, wR));
+  K.addHeader(s21, "Реальные данные: результаты", "Визуальный конус и три варианта сглаживания");
+  const cols = [1.7, 3.3, 4.9], rows = [1.35, 3.15, 4.95];
+  const rowLabels = ["без сглаживания", "Фурье + МНК", "соседи"];
+  const rowKeys = ["none", "fft", "uni"];
+  for (let r = 0; r < 3; r += 1) {
+    s21.addText(rowLabels[r], { x: 0.5, y: rows[r] + 0.55, w: 1.1, h: 0.4, fontFace: FONT, fontSize: 9.5, color: P.ink, align: "right", valign: "top" });
+    for (let c = 0; c < 3; c += 1) {
+      s21.addImage(H.imageSizingContain(path.join(IMG, `deck_${rowKeys[r]}_${c + 1}.png`), cols[c], rows[r], 1.55, 1.55));
     }
   }
-  s21.addText("Фурье: MSE 8e-6 – 5.5e-4. Соседи: 6e-5 при r8 и 3e-2 при r80. Без сглаживания: 0.32–5.4 (система полуплоскостей вырождается).", {
-    x: 0.8, y: 6.4, w: 11.8, h: 0.45, fontFace: FONT, fontSize: 11, color: P.muted, align: "center", valign: "top",
+  K.card(s21, 6.9, 1.35, 5.85, 5.75, CARD);
+  s21.addText("Что показали метрики", { x: 7.25, y: 1.6, w: 5.15, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
+  bullets(s21, [
+    "Фурье уменьшает δV в 1.7–2.8 раза",
+    "По локальной точности базовая линия не хуже",
+  ], { x: 7.25, y: 2.15, w: 5.15, h: 1.0, marginLeft: 0.25, fontSize: 11.5 });
+  const metricRows = [
+    [head("образец"), head("δV база"), head("δV Фурье"), head("RMSE Фурье")],
+    [cell("1"), cell("0.94 %"), cell("0.55 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.024")],
+    [cell("2"), cell("1.66 %"), cell("0.65 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.015")],
+    [cell("3"), cell("1.66 %"), cell("0.60 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.013")],
+  ];
+  table(s21, metricRows, {
+    x: 7.2, y: 3.55, w: 5.25, colW: [1.1, 1.3, 1.3, 1.55], fontSize: 10.5,
+    fontFace: FONT, color: P.ink, border: { pt: 0.5, color: P.line }, valign: "middle",
+  });
+  s21.addText("«Соседи»: δV 1.2–1.8 %, устойчивого выигрыша нет.", {
+    x: 7.25, y: 5.35, w: 5.1, h: 0.4, fontFace: FONT, fontSize: 11, color: P.muted, valign: "top",
+  });
+  s21.addText("Худший контур: dmax 0.0325 (образец 2, 70.65°).", {
+    x: 7.25, y: 5.75, w: 5.1, h: 0.4, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
+  });
+  s21.addText("80 слоёв · 1200 точек на поверхность · точное расстояние до треугольника эталона", {
+    x: 7.2, y: 6.2, w: 5.25, h: 0.55, fontFace: FONT, fontSize: 10.5, color: P.muted, align: "center", valign: "top",
   });
   K.addFooter(s21, 22);
   finish(s21);
+
+  // 23 — Минимальные многогранники
+  const sMin = pptx.addSlide();
+  sMin.background = { color: P.bg };
+  K.addHeader(sMin, "Минимальные многогранники", "Автоматическое упрощение после Фурье + МНК");
+  for (let i = 0; i < 3; i += 1) {
+    const x = 0.55 + i * 2.18;
+    sMin.addImage(H.imageSizingContain(path.join(IMG, `deck_min_${i + 1}.png`), x, 1.35, 2.0, 2.0));
+    sMin.addText(`Образец ${i + 1}`, {
+      x, y: 3.4, w: 2.0, h: 0.3, fontFace: FONT, fontSize: 10.5, bold: true,
+      color: P.accent, align: "center", valign: "top",
+    });
+  }
+  K.card(sMin, 7.15, 1.35, 5.6, 2.15, CARD);
+  sMin.addText("Что изменилось", { x: 7.5, y: 1.6, w: 4.9, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
+  bullets(sMin, [
+    "В 8–12 раз меньше треугольников",
+    "351–555 вершин, 682–1007 граней",
+    "δV растёт до 1.24–2.40 %",
+  ], { x: 7.5, y: 2.1, w: 4.9, h: 1.2, marginLeft: 0.25, fontSize: 11.5 });
+  const minRows = [
+    [head("образец"), head("оболочка V/F"), head("минимум V/F"), head("δV"), head("RMSE")],
+    [cell("1"), cell("4276 / 8548"), cell("555 / 1007"), cell("2.40 %"), cell("0.0411")],
+    [cell("2"), cell("3746 / 7488"), cell("432 / 834"), cell("1.27 %"), cell("0.0156")],
+    [cell("3"), cell("4041 / 8078"), cell("351 / 682"), cell("1.24 %"), cell("0.0137")],
+  ];
+  table(sMin, minRows, {
+    x: 0.6, y: 3.85, w: 12.15, colW: [1.3, 3.2, 3.0, 2.1, 2.55], fontSize: 10.5,
+    fontFace: FONT, color: P.ink, border: { pt: 0.5, color: P.line }, valign: "middle",
+  });
+  sMin.addText("Минимальный многогранник — компактное представление формы; для метрик точности остаётся оболочка.", {
+    x: 0.8, y: 5.65, w: 11.8, h: 0.55, fontFace: FONT, fontSize: 12, color: P.muted, align: "center", valign: "top",
+  });
+  K.addFooter(sMin, 23);
+  finish(sMin);
+
+  // 24 — Контуры: шум → Фурье → эталон
+  const sContours = pptx.addSlide();
+  sContours.background = { color: P.bg };
+  K.addHeader(sContours, "Контуры: шум → Фурье → эталон", "Худшее сечение каждой модели");
+  K.card(sContours, 0.55, 1.25, 8.25, 6.0, "F7F9FC");
+  sContours.addImage(H.imageSizingContain(path.join(IMG, `real_contours_overlay.png`), 0.75, 1.4, 7.85, 5.65));
+  K.card(sContours, 9.05, 1.25, 3.7, 6.0, CARD);
+  sContours.addText("Три кривые", { x: 9.35, y: 1.5, w: 3.1, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
+  bullets(sContours, [
+    "синий — исходный шумный контур",
+    "зелёный — контур Фурье + МНК",
+    "красный — эталонный силуэт OBJ",
+    "красный отрезок — максимальное отклонение",
+  ], { x: 9.35, y: 2.05, w: 3.1, h: 2.4, marginLeft: 0.25, fontSize: 10.5 });
+  sContours.addText("На выбранном угле локальный dmax Фурье может быть немного больше: сглаживание срезает угол. Глобально 3D-модель Фурье точнее по объёму.", {
+    x: 9.35, y: 4.75, w: 3.1, h: 1.8, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
+  });
+  K.addFooter(sContours, 24);
+  finish(sContours);
 
   // 22 — Программа-конвейер
   const sApp = pptx.addSlide();
@@ -637,13 +717,13 @@ async function main() {
   ], { x: 0.6, y: 1.55, w: 5.6, h: 4.7, marginLeft: 0.3, fontSize: 12.5 });
   K.card(sApp, 6.45, 1.45, 6.25, 5.1, CARD);
   sApp.addImage({ path: `${IMG}/deck_app_ui.jpg`, x: 7.22, y: 1.6, w: 4.68, h: 4.8 });
-  K.addFooter(sApp, 23);
+  K.addFooter(sApp, 25);
   finish(sApp);
 
   // 22 — Выводы
   const s22 = pptx.addSlide();
   s22.background = { color: P.bg };
-  K.addHeader(s22, "Выводы", "Что показали 2D- и 3D-эксперименты");
+  K.addHeader(s22, "Выводы", "Что показали 2D-, 3D- и реальные данные");
   K.card(s22, 0.6, 1.5, 6.0, 4.3, CARD);
   s22.addText("Результаты", { x: 0.95, y: 1.75, w: 5.3, h: 0.45, fontFace: FONT, fontSize: 16, bold: true, color: P.accent, valign: "top" });
   bullets(s22, [
@@ -651,8 +731,9 @@ async function main() {
     "МНК точнее по MSE и возвращает правильное число вершин",
     "Соседи проще и иногда лучше по максимальному отклонению, но оставляют ложные вершины",
     "Число гармоник должно быть не меньше числа вершин сечения",
-    "Ошибка растёт с шумом, но форма сохраняется",
-  ], { x: 0.95, y: 2.25, w: 5.3, h: 3.3, marginLeft: 0.3, fontSize: 12.5 });
+    "На реальных контурах Фурье уменьшает δV в 1.7–2.8 раза",
+    "Без сглаживания — сильная базовая линия для локальной точности",
+  ], { x: 0.95, y: 2.25, w: 5.3, h: 3.5, marginLeft: 0.3, fontSize: 12 });
   K.card(s22, 6.9, 1.5, 5.8, 4.3, CARD);
   s22.addText("Ограничения и дальше", { x: 7.25, y: 1.75, w: 5.1, h: 0.45, fontFace: FONT, fontSize: 16, bold: true, color: P.accent, valign: "top" });
   bullets(s22, [
@@ -666,7 +747,7 @@ async function main() {
     x: 0.6, y: 6.05, w: 12.1, h: 0.55, fontFace: "Georgia", fontSize: 20, italic: true, bold: true,
     color: P.accent, align: "center", valign: "top",
   });
-  K.addFooter(s22, 24);
+  K.addFooter(s22, 26);
   finish(s22);
 
   // 21 — Финал

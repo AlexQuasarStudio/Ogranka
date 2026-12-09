@@ -443,6 +443,8 @@ tbody tr { cursor: pointer; transition: background-color .12s ease; }
 tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
 tbody tr:hover td { background: var(--surface-hover); }
 tbody tr.selected td { background: var(--accent-soft); }
+tbody tr:not(.selected) td.best { background: var(--success-soft); color: var(--success); font-weight: 650; }
+tbody tr.selected td.best { color: var(--success); font-weight: 650; }
 tbody tr.fail { color: var(--danger); }
 tbody tr:last-child td { border-bottom: 0; }
 

@@ -104,6 +104,13 @@ async function cycleActiveModel(delta) {
 function renderTable(results) {
   const tb = $("metricsTable").querySelector("tbody");
   const activeId = activeViewer()?.select?.value;
+  const scored = results.filter((r) => hasMesh(r) && !r.id.includes(":ref") && r.metrics && r.metrics.mse != null);
+  const minimum = (key) => {
+    const values = scored.map((r) => r.metrics[key]).filter((v) => v != null);
+    return values.length ? Math.min(...values) : null;
+  };
+  const best = { mse: minimum("mse"), rmse: minimum("rmse"), dmax: minimum("dmax"), volume_error: minimum("volume_error") };
+  const bestClass = (value, key) => (value != null && best[key] != null && value === best[key] ? "best" : "");
   tb.innerHTML = "";
   orderedResults(results).forEach((r) => {
     const tr = document.createElement("tr");
@@ -112,8 +119,9 @@ function renderTable(results) {
       .filter(Boolean).join(" ");
     const quality = r.kind === "fail" ? '<span class="badge bad">вырождена</span>' : badge(r.quality);
     tr.title = r.error || "";
-    tr.innerHTML = `<td>${escapeHtml(r.label)}</td><td>${quality}</td><td>${fmt(m.mse)}</td>
-      <td>${fmt(m.rmse)}</td><td>${fmt(m.dmax)}</td><td>${r.vertices ?? "—"}</td>
+    const vol = m.volume_error != null ? `${(m.volume_error * 100).toFixed(2)}%` : "—";
+    tr.innerHTML = `<td>${escapeHtml(r.label)}</td><td>${quality}</td><td class="${bestClass(m.mse, "mse")}">${fmt(m.mse)}</td>
+      <td class="${bestClass(m.rmse, "rmse")}">${fmt(m.rmse)}</td><td class="${bestClass(m.dmax, "dmax")}">${fmt(m.dmax)}</td><td class="${bestClass(m.volume_error, "volume_error")}">${vol}</td><td>${r.vertices ?? "—"}</td>
       <td>${r.faces ?? "—"}</td><td>${r.points ?? "—"}</td>
       <td>${r.time != null ? r.time + " с" : "—"}</td>`;
     tr.onclick = async (e) => {
@@ -136,9 +144,10 @@ function renderBatch() {
     cand.sort((a, b) => a.metrics.mse - b.metrics.mse);
     const best = cand[0];
     const tr = document.createElement("tr");
+    const bv = best && best.metrics.volume_error != null ? `${(best.metrics.volume_error * 100).toFixed(2)}%` : "—";
     tr.innerHTML = `<td>${escapeHtml(labels[i])}</td><td>${best ? escapeHtml(best.label) : "—"}</td>
       <td>${best ? fmt(best.metrics.mse) : "—"}</td><td>${best ? fmt(best.metrics.rmse) : "—"}</td>
-      <td>${best ? fmt(best.metrics.dmax) : "—"}</td><td>${best ? badge(best.quality) : ""}</td>
+      <td>${best ? fmt(best.metrics.dmax) : "—"}</td><td>${bv}</td><td>${best ? badge(best.quality) : ""}</td>
       <td>${best && best.time != null ? best.time + " с" : "—"}</td>`;
     tr.onclick = async () => {
       App.modelIdx = i;

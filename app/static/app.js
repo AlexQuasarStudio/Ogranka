@@ -182,6 +182,7 @@ function init() {
   $("levelsBtn").onclick = async () => {
     const src = currentLiveSource();
     if (!src) { alert("У выбранной модели нет источника — выберите исходную модель"); return; }
+    if (src.kind === "contours") { alert("Для реальных контуров уровни упрощения не строятся"); return; }
     showProgress("6 уровней упрощения", "построение минимальных многогранников");
     try {
       const j = await apiPost("/api/levels", { source: src });

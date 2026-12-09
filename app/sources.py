@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 
 import numpy as np
 
@@ -59,11 +60,39 @@ def demo_body(name: str) -> np.ndarray:
     return np.asarray(v, float)
 
 
+def _contour_source(model_dir: str):
+    path = os.path.join(model_dir, "shadow", "AllMergedContours")
+    if not os.path.isfile(path):
+        return None
+    name = os.path.basename(os.path.normpath(model_dir))
+    base = re.sub(r"\s*\(\d+\)$", "", name)
+    ref = os.path.join(os.path.dirname(os.path.normpath(model_dir)), f"{base}.obj")
+    return {
+        "kind": "contours",
+        "path": path,
+        "ref": ref if os.path.isfile(ref) else None,
+        "name": base,
+    }
+
+
 def scan_folder(folder: str) -> list[dict]:
     """Return model files below folder, recursively, in stable display order."""
     root = os.path.abspath(os.path.expanduser(folder))
     if not os.path.isdir(root):
         raise ValueError("папка не найдена")
+    direct = _contour_source(root)
+    if direct:
+        return [direct]
+    contours = []
+    for base, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__MACOSX")
+        for name in dirs:
+            item = _contour_source(os.path.join(base, name))
+            if item:
+                contours.append(item)
+    if contours:
+        contours.sort(key=lambda item: item["name"].lower())
+        return contours
     found = []
     for base, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__MACOSX")

@@ -168,7 +168,7 @@
         </div>
         <div class="file-row">
           <label class="file-drop" for="fileInput" title="Можно выбрать сразу несколько файлов"><svg class="icon"><use href="#i-file"/></svg>Файлы OBJ/TXT</label>
-          <button id="dirBtn" class="file-drop" type="button" title="Выбрать папку с .obj и .txt, включая подпапки"><svg class="icon"><use href="#i-folder"/></svg>Папка</button>
+          <button id="dirBtn" class="file-drop" type="button" title="Выбрать папку с моделями, OBJ/TXT или реальными контурами"><svg class="icon"><use href="#i-folder"/></svg>Папка</button>
         </div>
         <input type="file" id="fileInput" accept=".obj,.txt" multiple hidden>
         <input type="file" id="dirInput" webkitdirectory hidden>
@@ -305,7 +305,7 @@
           <div class="table-wrap">
             <table id="metricsTable">
               <thead>
-                <tr><th scope="col">вариант</th><th scope="col">качество</th><th scope="col">MSE</th><th scope="col">RMSE</th><th scope="col">d<sub>max</sub></th><th scope="col">вершин</th><th scope="col">граней</th><th scope="col">точек</th><th scope="col">время</th></tr>
+                <tr><th scope="col">вариант</th><th scope="col">качество</th><th scope="col">MSE</th><th scope="col">RMSE</th><th scope="col">d<sub>max</sub></th><th scope="col">δV</th><th scope="col">вершин</th><th scope="col">граней</th><th scope="col">точек</th><th scope="col">время</th></tr>
               </thead>
               <tbody></tbody>
             </table>
@@ -316,7 +316,7 @@
           <div class="table-wrap batch">
             <table id="batchTable">
               <thead>
-                <tr><th scope="col">модель</th><th scope="col">лучший со сглаживанием</th><th scope="col">MSE</th><th scope="col">RMSE</th><th scope="col">d<sub>max</sub></th><th scope="col">качество</th><th scope="col">время</th></tr>
+                <tr><th scope="col">модель</th><th scope="col">лучший со сглаживанием</th><th scope="col">MSE</th><th scope="col">RMSE</th><th scope="col">d<sub>max</sub></th><th scope="col">δV</th><th scope="col">качество</th><th scope="col">время</th></tr>
               </thead>
               <tbody></tbody>
             </table>
@@ -418,7 +418,10 @@
       Ортогональный вид включается переключателем «орто» или клавишей P.</p>
       <h3>Данные</h3>
       <p>Демо-тела, несколько файлов OBJ/TXT или папка с подпапками.
-      TXT — три числа в строке: x y z. Имена файлов могут быть на любом языке.</p>
+      TXT — три числа в строке: x y z. Имена файлов могут быть на любом языке.
+      Для реальных данных выберите папку с моделями: внутри каждой должен быть
+      <code>shadow/AllMergedContours</code>, а рядом — одноимённый эталонный OBJ.
+      Шум в таких контурах уже есть, повторно он не добавляется.</p>
       <h3>Шум и методы</h3>
       <p>r8 — 0.008, r80 — 0.08, свои уровни через запятую — несколько сразу.
       «По углам» — независимый шум опорной функции, как в отчёте.
@@ -427,10 +430,13 @@
       сглажено рядом Фурье до сшивания слоёв.
       Фурье+МНК: M — число гармоник. «Соседи»: k — минимальная полуширина окна,
       по каждой зоне между минимумами подбирается лучшее окно.
-      Полуплоскости — основной режим для реальных огранок, максимумы —
-      исходный метод для правильных многогранников.</p>
+      Полуплоскости — основной режим для сечений, максимумы —
+      исходный метод для правильных многогранников. Для реальных контуров
+      строится визуальный конус по полосам, а шум не добавляется.</p>
       <h3>Минимальный многогранник</h3>
-      <p>Автоматически: допуск по площади 0.1%, слияние граней до 1°.</p>
+      <p>Автоматически: допуск по площади 0.1%, слияние граней до 1°.
+      Для реальных контуров он строится после визуального конуса и показывает,
+      сколько граней можно убрать без большой потери площади.</p>
       <h3>Живой предпросмотр</h3>
       <p>Ползунки шума и доли оставленных треугольников обновляют активное
       окно после первого запуска конвейера, без повторного полного расчёта.
