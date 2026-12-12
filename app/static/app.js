@@ -172,6 +172,7 @@ function init() {
     b.classList.add("active");
     App.sources = [{ kind: "demo", name: b.dataset.demo }];
     App.liveSource = App.sources[0];
+    if (typeof updateCornerAvailability === "function") updateCornerAvailability();
     $("fileName").textContent = "демо: " + b.textContent.toLowerCase();
     $("harm").value = 12;
   });
@@ -561,6 +562,7 @@ function init() {
   });
 
   document.querySelector('.demo[data-demo="octa"]').classList.add("active");
+  if (typeof updateCornerAvailability === "function") updateCornerAvailability();
   window.__app = App;
   fetch("/api/results").then((r) => r.json()).then((d) => {
     if (d.models && d.models.length) loadResults();

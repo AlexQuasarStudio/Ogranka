@@ -900,3 +900,4 @@ body.shot-open { overflow: hidden; }
 }
 .part-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 4px 0 8px; vertical-align: middle; }
 .part-dot:first-child { margin-left: 0; }
+#mCornerChip[hidden] { display: none !important; }

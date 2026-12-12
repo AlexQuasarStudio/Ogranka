@@ -311,6 +311,26 @@ function sourceForModel(model) {
   return demo ? { kind: "demo", name: demo } : null;
 }
 
+function sourcesAreDemo() {
+  const list = App.sources || [];
+  return list.length > 0 && list.every((s) => s.kind === "demo");
+}
+
+function updateCornerAvailability() {
+  const demo = sourcesAreDemo();
+  const chip = $("mCornerChip");
+  const wasHidden = !!chip && chip.hidden;
+  if (chip) chip.hidden = demo;
+  if (demo && $("mCorner")?.checked) $("mCorner").checked = false;
+  if (!demo && wasHidden && $("mCorner") && !$("mCorner").checked) {
+    $("mCorner").checked = true;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof updateCornerAvailability === "function") updateCornerAvailability();
+});
+
 function currentLiveSource() {
   if (App.liveSource) return App.liveSource;
   const model = currentModel();

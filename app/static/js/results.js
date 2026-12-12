@@ -53,6 +53,7 @@ async function renderModel() {
     populateViewer(v, i);
   });
   renderTable(model.results);
+  if (typeof updateCornerAvailability === "function") updateCornerAvailability();
   const withParts = model.results.find((r) => r.parts);
   if ($("partsInfo")) {
     if (!withParts) {
