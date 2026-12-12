@@ -534,6 +534,14 @@ body.viewer-full { overflow: hidden; }
 .modal-body h3 { margin: 16px 0 5px; font-size: 13.5px; color: var(--text); }
 .modal-body p { margin: 0; font-size: 13.5px; line-height: 1.6; }
 .modal-body kbd { margin: 0 1px; }
+.contour-card { width: min(980px, 100%); }
+.contour-svg { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.contour-svg svg { display: block; width: 100%; height: auto; }
+.contour-summary { margin-top: 14px; }
+.contour-summary h3 { margin: 0 0 6px; }
+.contour-summary table { width: 100%; font-size: 12.5px; }
+.contour-summary td, .contour-summary th { padding: 6px 8px; }
+.contour-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .about-card { width: min(540px, 100%); }
 .about-card .modal-body p { margin: 0 0 10px; }
 .about-hero { display: flex; align-items: center; gap: 14px; margin: 8px 0 14px; }

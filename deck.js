@@ -686,18 +686,17 @@ async function main() {
   // 24 — Контуры: шум → Фурье → эталон
   const sContours = pptx.addSlide();
   sContours.background = { color: P.bg };
-  K.addHeader(sContours, "Контуры: шум → Фурье → эталон", "Худшее сечение каждой модели");
-  K.card(sContours, 0.55, 1.25, 8.25, 6.0, "F7F9FC");
-  sContours.addImage(H.imageSizingContain(path.join(IMG, `real_contours_overlay.png`), 0.75, 1.4, 7.85, 5.65));
+  K.addHeader(sContours, "Худшее сечение: образец 2", "Шум → Фурье → эталон; все значения — в таблице 7");
+  sContours.addImage(H.imageSizingContain(path.join(IMG, `deck_real_contours_overlay.png`), 0.55, 1.25, 8.25, 6.0));
   K.card(sContours, 9.05, 1.25, 3.7, 6.0, CARD);
   sContours.addText("Три кривые", { x: 9.35, y: 1.5, w: 3.1, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(sContours, [
-    "синий — исходный шумный контур",
+    "жёлтый пунктир — исходный шумный контур",
     "зелёный — контур Фурье + МНК",
     "красный — эталонный силуэт OBJ",
     "красный отрезок — максимальное отклонение",
   ], { x: 9.35, y: 2.05, w: 3.1, h: 2.4, marginLeft: 0.25, fontSize: 10.5 });
-  sContours.addText("На выбранном угле локальный dmax Фурье может быть немного больше: сглаживание срезает угол. Глобально 3D-модель Фурье точнее по объёму.", {
+  sContours.addText("Исходный контур не хуже по dmax: 0.0296 / 0.0325 / 0.0302. На выбранных углах Фурье немного срезает угол, поэтому его локальный dmax может быть больше; глобально 3D-модель Фурье точнее по объёму.", {
     x: 9.35, y: 4.75, w: 3.1, h: 1.8, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
   });
   K.addFooter(sContours, 24);

@@ -53,6 +53,7 @@ async function renderModel() {
     populateViewer(v, i);
   });
   renderTable(model.results);
+  if (typeof updateContourButtons === "function") updateContourButtons();
   App.viewers.forEach((v) => { v.select.onchange = () => { setActiveViewer(v); loadViewer(v); }; });
   await loadAllViewers();
   updateBatchInfo();

@@ -1,6 +1,8 @@
+import io
 import os
 import tempfile
 import unittest
+import zipfile
 
 import numpy as np
 
@@ -89,6 +91,45 @@ class ContourPairTest(unittest.TestCase):
         result = real_contours.compare_contours([(0.0, exact), (0.0, shifted)], cube)
         self.assertEqual(len(result["rows"]), 2)
         self.assertGreater(result["worst"]["dmax"], 0.0)
+
+
+class ContourExportTest(unittest.TestCase):
+    def test_report_and_svg_are_built(self):
+        cube = np.array(
+            [[x, y, z] for z in (0.0, 2.0) for x in (-1.0, 1.0) for y in (-1.0, 1.0)],
+            float,
+        )
+        contour = np.array([[0.0, -1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 2.0], [0.0, -1.0, 2.0]])
+        report = real_contours.contour_report([(0.0, contour)], cube)
+        self.assertLess(report["worst"]["dmax"], 1e-9)
+        svg = real_contours.contour_svg([(0.0, contour)], cube)
+        self.assertTrue(svg.startswith("<svg"))
+        self.assertIn("увеличение", svg)
+
+    def test_archive_contains_raw_and_svg(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = os.path.join(root, "model")
+            os.makedirs(os.path.join(model, "shadow"))
+            raw = os.path.join(model, "shadow", "AllMergedContours")
+            with open(raw, "w", encoding="utf-8") as fh:
+                fh.write("# angle 0\n0 1 0\n0 -1 0\n")
+            ref = os.path.join(root, "model.obj")
+            with open(ref, "w", encoding="utf-8") as fh:
+                fh.write(
+                    "v -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\n"
+                    "v -1 -1 2\nv 1 -1 2\nv 1 1 2\nv -1 1 2\n"
+                    "f 1 2 3 4\nf 5 8 7 6\nf 1 5 6 2\nf 2 6 7 3\nf 3 7 8 4\nf 4 8 5 1\n"
+                )
+            data, name = real_contours.contours_archive({
+                "path": raw, "ref": ref, "name": "model",
+            })
+        self.assertTrue(name.endswith(".zip"))
+        self.assertTrue(data.startswith(b"PK"))
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            names = set(zf.namelist())
+        self.assertIn("raw/model.txt", names)
+        self.assertIn("comparison.svg", names)
+        self.assertIn("comparison.csv", names)
 
 
 class SurfaceMetricsTest(unittest.TestCase):

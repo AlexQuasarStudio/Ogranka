@@ -39,10 +39,12 @@ def model_folder(name):
 METHODS = [("none", "без сглаживания"), ("fft", "Фурье + МНК"), ("uni", "соседи")]
 
 STYLES = {
-    "report": dict(bg="white", face="#D9D9D9", edge="none", lw=0.0, feature="#333333", feature_lw=0.0, feature_angle=6.0, label="#111111"),
-    "report_edges": dict(bg="white", face="#D9D9D9", edge="none", lw=0.0, feature="#333333", feature_lw=0.55, feature_angle=6.0, label="#111111"),
+    "report": dict(bg="white", face="#D9D9D9", edge="#111111", lw=0.30, feature="#333333", feature_lw=0.0, feature_angle=6.0, label="#111111"),
+    "report_edges": dict(bg="white", face="#D9D9D9", edge="#111111", lw=0.32, feature="#333333", feature_lw=0.0, feature_angle=6.0, label="#111111"),
     "deck": dict(bg="#101820", face="#2E5B7D", edge="none", lw=0.0, feature="#07121A", feature_lw=0.0, feature_angle=6.0, label="#C8D6E5"),
     "deck_edges": dict(bg="#101820", face="#2E5B7D", edge="none", lw=0.0, feature="#07121A", feature_lw=0.5, feature_angle=6.0, label="#C8D6E5"),
+    "deck_grid_edges": dict(bg="#101820", face="#2E5B7D", edge="none", lw=0.0, feature="#07121A", feature_lw=0.5, feature_angle=6.0, label="#C8D6E5", zoom=0.9),
+    "deck_axes": dict(bg="#101820", face="#1E3347", edge="#4FC3F7", lw=0.45, feature="#4FC3F7", feature_lw=0.0, feature_angle=6.0, label="#9AA5B1", grid="#2E3A48", zoom=0.95),
 }
 
 
@@ -101,19 +103,43 @@ def render(ax, verts, faces, style):
             ))
     lo, hi = verts.min(axis=0), verts.max(axis=0)
     center = (lo + hi) / 2
-    radius = float((hi - lo).max()) / 2 * 1.08
+    radius = float((hi - lo).max()) / 2 * float(st.get("zoom", 1.08))
     ax.set_xlim(center[0] - radius, center[0] + radius)
     ax.set_ylim(center[1] - radius, center[1] + radius)
     ax.set_zlim(center[2] - radius, center[2] + radius)
     ax.set_box_aspect((1, 1, 1))
     ax.set_facecolor(st["bg"])
-    if style == "report":
+    if str(style).startswith("report"):
         ax.set_axis_on()
         ax.grid(True, color="#D0D0D0", linewidth=0.45)
         ax.tick_params(labelsize=6, pad=-2, length=2)
         ax.set_xlabel("X", fontsize=7, labelpad=-8)
         ax.set_ylabel("Y", fontsize=7, labelpad=-8)
         ax.set_zlabel("Z", fontsize=7, labelpad=-8)
+    elif str(style).startswith("deck_axes"):
+        ax.set_axis_on()
+        ax.grid(True)
+        ax.locator_params(nbins=4)
+        ax.tick_params(colors=st["label"], labelsize=6, pad=0, length=2)
+        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+            axis._axinfo["grid"].update({"color": st["grid"], "linewidth": 0.4})
+            axis.pane.set_facecolor((0.0, 0.0, 0.0, 0.0))
+            axis.pane.set_edgecolor(st["grid"])
+        ax.set_xlabel("X", fontsize=7, color=st["label"], labelpad=-6)
+        ax.set_ylabel("Y", fontsize=7, color=st["label"], labelpad=-6)
+        ax.set_zlabel("Z", fontsize=7, color=st["label"], labelpad=-6)
+    elif str(style).startswith("deck_grid"):
+        ax.set_axis_on()
+        ax.grid(True)
+        ax.locator_params(nbins=3)
+        ax.tick_params(colors=st["label"], labelsize=6, pad=0, length=2)
+        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+            axis._axinfo["grid"].update({"color": "#5C7488", "linewidth": 0.4})
+            axis.pane.set_facecolor((0.0, 0.0, 0.0, 0.0))
+            axis.pane.set_edgecolor("#2B3A48")
+        ax.set_xlabel("X", fontsize=7, color=st["label"], labelpad=-6)
+        ax.set_ylabel("Y", fontsize=7, color=st["label"], labelpad=-6)
+        ax.set_zlabel("Z", fontsize=7, color=st["label"], labelpad=-6)
     else:
         ax.set_axis_off()
     ax.view_init(elev=20, azim=35)
@@ -157,6 +183,7 @@ def figure(items, path, style="report", cols=3, size=(10.5, 8.2), titles=None):
 def main():
     refs = []
     recon = {m: [] for m, _ in METHODS}
+    recon_min = {m: [] for m, _ in METHODS}
     mins = []
     for name, folder, title in MODELS:
         rv, rf = load_reference(DATA / f"{name}.obj")
@@ -165,9 +192,11 @@ def main():
         for method, _ in METHODS:
             v, f, _used = visual_hull(contours, method, 32, 5, 80, max_points=800)
             recon[method].append((v, f))
+            mp = pipeline.minimal_polyhedron(v, angle_tol_deg=1.0, loss_target=0.001, hull=(v, f))
+            min_mesh = pipeline.polygons_to_mesh(mp["polygons"])
+            recon_min[method].append(min_mesh)
             if method == "fft":
-                mp = pipeline.minimal_polyhedron(v, angle_tol_deg=1.0, loss_target=0.001, hull=(v, f))
-                mins.append(pipeline.polygons_to_mesh(mp["polygons"]))
+                mins.append(min_mesh)
     figure(refs, OUT / "fig_real_data.png", "report", titles=[m[2] for m in MODELS])
     figure(refs, IMG / "deck_real_refs.png", "deck", cols=3, size=(10.5, 3.9))
     for method, label in METHODS:
@@ -179,19 +208,26 @@ def main():
         rows.extend(recon[method])
         titles.extend([f"{m[2]}: {label}" for m in MODELS])
     figure(rows, OUT / "fig_real_compare.png", "report", cols=3, size=(12.0, 10.5), titles=titles)
-    figure(refs + rows, OUT / "fig_real_all.png", "report", cols=3, size=(12.0, 13.6),
-           titles=["Образец 1: эталон", "Образец 2: эталон", "Образец 3: эталон"] + titles)
+    min_rows = []
+    min_titles = []
+    for method, label in METHODS:
+        min_rows.extend(recon_min[method])
+        min_titles.extend([f"{m[2]}: {label} (мин.)" for m in MODELS])
+    figure(refs + mins, OUT / "fig_real_all.png", "report_edges", cols=3, size=(12.0, 7.6),
+           titles=["Образец 1: эталон", "Образец 2: эталон", "Образец 3: эталон",
+                   "Образец 1: Фурье + МНК (мин.)", "Образец 2: Фурье + МНК (мин.)",
+                   "Образец 3: Фурье + МНК (мин.)"])
     figure(mins, OUT / "fig_real_min.png", "report_edges", cols=3, size=(11.5, 4.2),
            titles=[f"{m[2]}: мин. многогранник" for m in MODELS])
     figure(mins, IMG / "deck_real_min.png", "deck_edges", cols=3, size=(10.5, 3.9))
     for i, item in enumerate(mins, 1):
-        render_single(*item, IMG / f"deck_min_{i}.png", style="deck_edges")
+        render_single(*item, IMG / f"deck_min_{i}.png", style="deck_axes")
     figure(rows, IMG / "deck_real_contours_compare.png", "deck", cols=3, size=(12.0, 10.5), titles=titles)
     for i, item in enumerate(refs, 1):
-        render_single(*item, IMG / f"deck_ref_{i}.png")
+        render_single(*item, IMG / f"deck_ref_{i}.png", style="deck_axes")
     for method, _label in METHODS:
         for i, item in enumerate(recon[method], 1):
-            render_single(*item, IMG / f"deck_{method}_{i}.png")
+            render_single(*item, IMG / f"deck_{method}_{i}.png", style="deck_axes")
 
 
 if __name__ == "__main__":

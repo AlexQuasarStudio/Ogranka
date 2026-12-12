@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import jobs
 import live
+from core import real_contours
 import paths
 import releases
 import updater
@@ -279,6 +280,53 @@ class Handler(SimpleHTTPRequestHandler):
             raise ApiError("загрузка оборвалась")
         self._json({"path": path, "name": name})
 
+    def _contour_source(self) -> dict:
+        body = self._json_body()
+        source = body.get("source")
+        if not isinstance(source, dict):
+            raise ApiError("не выбран источник контуров")
+        path = source.get("path")
+        if not isinstance(path, str) or not os.path.isfile(path):
+            raise ApiError("файл контуров не найден")
+        ref = source.get("ref")
+        if ref is not None and not isinstance(ref, str):
+            raise ApiError("некорректный эталон")
+        return source
+
+    def api_contours(self):
+        source = self._contour_source()
+        try:
+            contours = real_contours.parse_contours(source["path"])
+            ref_v = None
+            if source.get("ref") and os.path.isfile(source["ref"]):
+                ref_v, _ = real_contours.load_reference(source["ref"])
+            if ref_v is None:
+                raise ValueError("не найден эталонный OBJ")
+            report = real_contours.contour_report(contours, ref_v)
+            svg = real_contours.contour_svg(contours, ref_v)
+        except Exception as exc:
+            raise ApiError(f"Не удалось сравнить контуры: {exc}") from exc
+        self._json({
+            "name": source.get("name") or "контуры",
+            "angle_deg": float(report["angle"]),
+            "points": int(report["points"]),
+            "worst": report["worst"],
+            "fft": report["fft"],
+            "mean_dmax": report["mean_dmax"],
+            "svg": svg,
+        })
+
+    def api_contours_zip(self):
+        source = self._contour_source()
+        try:
+            data, name = real_contours.contours_archive(source)
+        except Exception as exc:
+            raise ApiError(f"Не удалось собрать архив: {exc}") from exc
+        self._send(
+            data, "application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
     def api_levels(self):
         body = self._json_body()
         source = body.get("source")
@@ -333,6 +381,8 @@ POST_ROUTES = {
     "/api/levels": Handler.api_levels,
     "/api/live": Handler.api_live,
     "/api/run": Handler.api_run,
+    "/api/contours": Handler.api_contours,
+    "/api/contours/zip": Handler.api_contours_zip,
 }
 
 

@@ -1,11 +1,15 @@
 """Reconstruction from given shadow contours and comparison with a reference OBJ."""
 from __future__ import annotations
 
+import csv
+import html
+import io
+import re
+import zipfile
 from pathlib import Path
 
 import numpy as np
-from scipy.optimize import linprog
-from scipy.spatial import ConvexHull, HalfspaceIntersection
+from qhull_compat import ConvexHull
 
 from .geometry import parse_obj
 
@@ -112,26 +116,45 @@ def _strips_at(points2d: np.ndarray, z: float):
     return min(values), max(values)
 
 
-def _polygon(halfspaces: np.ndarray, hint: np.ndarray | None = None):
-    if len(halfspaces) < 6:
-        return None, hint
-    point = hint
-    if point is not None and np.all(halfspaces[:, :2] @ point + halfspaces[:, 2] < -1e-6):
-        center = point
-    else:
-        design = np.column_stack([halfspaces[:, :2], np.ones(len(halfspaces))])
-        res = linprog(
-            [0.0, 0.0, -1.0], A_ub=design, b_ub=-halfspaces[:, 2],
-            bounds=[(None, None), (None, None), (None, None)], method="highs",
-        )
-        if not res.success or res.x[2] <= 1e-7:
-            return None, None
-        center = res.x[:2]
-    try:
-        hull = HalfspaceIntersection(halfspaces, center)
-    except Exception:
-        return None, center
-    return hull.intersections, center
+def _clip_halfplane(poly: np.ndarray, a: np.ndarray, b: float) -> np.ndarray:
+    """Clip a convex polygon by ``a . x <= b`` (Sutherland--Hodgman)."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        cur = poly[i]
+        prev = poly[(i - 1) % n]
+        dc = float(a @ cur - b)
+        dp = float(a @ prev - b)
+        inside_cur = dc <= 1e-10
+        inside_prev = dp <= 1e-10
+        if inside_cur:
+            if not inside_prev:
+                t = dp / (dp - dc)
+                out.append(prev + t * (cur - prev))
+            out.append(cur)
+        elif inside_prev:
+            t = dp / (dp - dc)
+            out.append(prev + t * (cur - prev))
+    return np.asarray(out, float)
+
+
+def _polygon(halfspaces: np.ndarray):
+    """Intersect half-planes without a linear-programming dependency."""
+    hs = np.asarray(halfspaces, float)
+    if len(hs) < 3:
+        return None
+    radius = float(np.max(np.abs(hs[:, 2]))) + 10.0
+    poly = np.array([[-radius, -radius], [radius, -radius],
+                     [radius, radius], [-radius, radius]], float)
+    for row in hs:
+        a, b = row[:2], -float(row[2])
+        norm = float(np.hypot(a[0], a[1]))
+        if norm < 1e-12:
+            continue
+        poly = _clip_halfplane(poly, a / norm, b / norm)
+        if len(poly) < 3:
+            return None
+    return poly
 
 
 def visual_hull(contours, method: str = "none", harmonics: int = 32, window: int = 5, layers: int = 60, max_points: int = 800):
@@ -164,7 +187,7 @@ def visual_hull(contours, method: str = "none", harmonics: int = 32, window: int
     for z, hs in zip(zs, strips):
         if len(hs) < 6:
             continue
-        polygon, center = _polygon(np.asarray(hs, float), center)
+        polygon = _polygon(np.asarray(hs, float))
         if polygon is None or len(polygon) < 3:
             continue
         used += 1
@@ -255,6 +278,205 @@ def compare_contours(contours, ref_verts, samples: int = 720) -> dict:
         "worst": worst,
         "mean_dmax": float(np.mean([row["dmax"] for row in rows])),
     }
+
+
+
+def _closed(poly):
+    p = np.asarray(poly, float)
+    return np.vstack([p, p[0]]) if len(p) else p
+
+
+def _nearest_on_polyline(point, polygon):
+    poly = np.asarray(polygon, float)
+    closed = _closed(poly)
+    seg = closed[1:] - closed[:-1]
+    den = np.einsum("ij,ij->i", seg, seg)
+    t = np.clip(np.einsum("ij,ij->i", seg, point - closed[:-1]) / np.maximum(den, 1e-15), 0.0, 1.0)
+    q = closed[:-1] + t[:, None] * seg
+    d = np.linalg.norm(q - point, axis=1)
+    i = int(np.argmin(d))
+    return q[i], float(d[i])
+
+
+def contour_report(contours, ref_verts):
+    """Worst raw contour and the FFT contour at the same angle."""
+    result = compare_contours(contours, ref_verts)
+    worst = result["worst"]
+    angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
+    q = contour_2d(points, float(angle))
+    ref = reference_silhouette(ref_verts, float(angle))
+    fft = smooth_contour(q, "fft", 32, 5)
+    fft_metrics = contour_deviation(fft, ref)
+    return {
+        **result,
+        "angle": float(angle),
+        "points": int(len(points)),
+        "fft": fft_metrics,
+    }
+
+
+def _svg_map(point, box, bounds):
+    x, y, w, h = box
+    x0, x1, y0, y1 = bounds
+    px = x + (float(point[0]) - x0) / max(x1 - x0, 1e-12) * w
+    py = y + (y1 - float(point[1])) / max(y1 - y0, 1e-12) * h
+    return px, py
+
+
+def _svg_path(poly, box, bounds, close=True):
+    pts = np.asarray(poly, float)
+    if len(pts) < 2:
+        return ""
+    mapped = [_svg_map(p, box, bounds) for p in pts]
+    if close:
+        mapped.append(mapped[0])
+    return "M " + " L ".join(f"{x:.2f},{y:.2f}" for x, y in mapped)
+
+
+def _svg_line(a, b, box, bounds, color, width, dash=""):
+    ax, ay = _svg_map(a, box, bounds)
+    bx, by = _svg_map(b, box, bounds)
+    extra = f' stroke-dasharray="{dash}"' if dash else ""
+    return f'<line x1="{ax:.2f}" y1="{ay:.2f}" x2="{bx:.2f}" y2="{by:.2f}" stroke="{color}" stroke-width="{width}"{extra}/>'
+
+
+def _svg_grid(box, bounds):
+    x, y, w, h = box
+    parts = []
+    for i in range(6):
+        px = x + w * i / 5
+        py = y + h * i / 5
+        parts.append(f'<line x1="{px:.1f}" y1="{y}" x2="{px:.1f}" y2="{y + h}" stroke="#E5E5E5" stroke-width="1"/>')
+        parts.append(f'<line x1="{x}" y1="{py:.1f}" x2="{x + w}" y2="{py:.1f}" stroke="#E5E5E5" stroke-width="1"/>')
+    parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="#777777" stroke-width="1.2"/>')
+    return "".join(parts)
+
+
+def contour_svg(contours, ref_verts, width=1000, height=640):
+    """Self-contained SVG with a full overlay and an automatic zoom."""
+    report = contour_report(contours, ref_verts)
+    angle, points = min(contours, key=lambda item: abs(item[0] - report["angle"]))
+    q = contour_2d(points, float(angle))
+    ref = reference_silhouette(ref_verts, float(angle))
+    fft = smooth_contour(q, "fft", 32, 5)
+    a = resample_contour(q, 720)
+    b = resample_contour(ref, 720)
+    dist = []
+    nearest = []
+    for point in a:
+        qn, d = _nearest_on_polyline(point, b)
+        dist.append(d)
+        nearest.append(qn)
+    i = int(np.argmax(dist))
+    p, qn, dmax = a[i], nearest[i], float(dist[i])
+    fft_dmax = float(report["fft"]["dmax"])
+    all_points = np.vstack([np.asarray(q), np.asarray(fft), np.asarray(ref)])
+    lo = all_points.min(axis=0)
+    hi = all_points.max(axis=0)
+    pad = 0.06 * np.maximum(hi - lo, 1e-9)
+    bounds = (lo[0] - pad[0], hi[0] + pad[0], lo[1] - pad[1], hi[1] + pad[1])
+    box = (62, 92, 620, 470)
+    inset_box = (725, 120, 225, 225)
+    zoom = max(0.10, 5.0 * dmax)
+    inset_bounds = (p[0] - zoom, p[0] + zoom, p[1] - zoom, p[1] + zoom)
+    pieces = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%">',
+        '<rect width="100%" height="100%" fill="#ffffff"/>',
+        f'<text x="24" y="28" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#111111">Сравнение контуров: α={np.degrees(angle):.2f}°</text>',
+        f'<text x="24" y="52" font-family="Arial, sans-serif" font-size="12" fill="#555555">dmax: исходный {dmax:.4f} · Фурье {fft_dmax:.4f}; красный отрезок — максимальное отклонение</text>',
+        '<line x1="25" y1="68" x2="48" y2="68" stroke="#6A1B9A" stroke-width="2.8" stroke-dasharray="6 4"/>',
+        '<text x="54" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">исходный шумный</text>',
+        '<line x1="168" y1="68" x2="191" y2="68" stroke="#2E8B57" stroke-width="2.2"/>',
+        '<text x="197" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">Фурье + МНК</text>',
+        '<line x1="292" y1="68" x2="315" y2="68" stroke="#C0504D" stroke-width="2.2"/>',
+        '<text x="321" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">эталонный OBJ</text>',
+        _svg_grid(box, bounds),
+        '<text x="62" y="588" font-family="Arial, sans-serif" font-size="11" fill="#333333">u = x sin α + y cos α</text>',
+        '<text x="18" y="330" font-family="Arial, sans-serif" font-size="11" fill="#333333" transform="rotate(-90 18 330)">z</text>',
+    ]
+    pieces.append(f'<path d="{_svg_path(q, box, bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.8" stroke-dasharray="6 4"/>')
+    pieces.append(f'<path d="{_svg_path(fft, box, bounds)}" fill="none" stroke="#2E8B57" stroke-width="2.2"/>')
+    pieces.append(f'<path d="{_svg_path(ref, box, bounds)}" fill="none" stroke="#C0504D" stroke-width="2.2"/>')
+    pieces.append(_svg_line(p, qn, box, bounds, "#D62728", 3))
+    for idx in range(0, len(a), 20):
+        x, y = _svg_map(a[idx], box, bounds)
+        pieces.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.1" fill="#6A1B9A"/>')
+
+    pieces.append(_svg_grid(inset_box, inset_bounds))
+    pieces.append(f'<path d="{_svg_path(q, inset_box, inset_bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.4" stroke-dasharray="5 4"/>')
+    pieces.append(f'<path d="{_svg_path(fft, inset_box, inset_bounds)}" fill="none" stroke="#2E8B57" stroke-width="2"/>')
+    pieces.append(f'<path d="{_svg_path(ref, inset_box, inset_bounds)}" fill="none" stroke="#C0504D" stroke-width="2"/>')
+    pieces.append(_svg_line(p, qn, inset_box, inset_bounds, "#D62728", 3))
+    pieces.append(f'<text x="725" y="108" font-family="Arial, sans-serif" font-size="13" fill="#111111">увеличение в точке dmax</text>')
+    pieces.append('</svg>')
+    return "".join(pieces)
+
+
+def contours_archive(source: dict) -> tuple[bytes, str]:
+    """ZIP with raw contours, FFT-smoothed contours, metrics and an SVG."""
+    path = Path(str(source.get("path") or ""))
+    if not path.is_file():
+        raise ValueError("файл контуров не найден")
+    name = re.sub(r"[^\w.\-]+", "_", str(source.get("name") or path.stem), flags=re.UNICODE).strip("_") or "contours"
+    contours = parse_contours(path)
+    ref_path = source.get("ref")
+    ref_v = None
+    if ref_path and Path(str(ref_path)).is_file():
+        ref_v = load_reference(str(ref_path))[0]
+    if ref_v is None:
+        raise ValueError("не найден эталонный OBJ")
+    report = contour_report(contours, ref_v)
+
+    raw = path.read_bytes()
+    smoothed = []
+    rows = []
+    for angle, points in contours:
+        q = smooth_contour(contour_2d(points, float(angle)), "fft", 32, 5)
+        xyz = to_3d(q, float(angle))
+        smoothed.append((float(angle), xyz))
+        ref = reference_silhouette(ref_v, float(angle))
+        raw_m = contour_deviation(contour_2d(points, float(angle)), ref)
+        fft_m = contour_deviation(q, ref)
+        rows.append([np.degrees(angle), len(points), raw_m["dmax"], fft_m["dmax"], raw_m["mean"], fft_m["mean"], raw_m["rmse"], fft_m["rmse"]])
+
+    csv_buf = io.StringIO()
+    writer = csv.writer(csv_buf)
+    writer.writerow(["angle_deg", "points", "raw_dmax", "fft_dmax", "raw_mean", "fft_mean", "raw_rmse", "fft_rmse"])
+    writer.writerows(rows)
+
+    fft_buf = io.StringIO()
+    for i, (angle, xyz) in enumerate(smoothed):
+        fft_buf.write(f"# shadow point cont 3D ind {i} size {len(xyz)}\n")
+        fft_buf.write(f"# angle {angle:.12g}\n")
+        for x, y, z in xyz:
+            fft_buf.write(f"{x:.8g} {y:.8g} {z:.8g}\n")
+
+    readme = """Архив контуров Огранки
+
+raw/AllMergedContours — исходный шумный контур.
+smoothed/fft-AllMergedContours — тот же контур после Фурье + МНК (32 гармоники).
+reference/reference.obj — эталонный OBJ, если он был найден рядом с папкой.
+comparison.csv — dmax, mean и RMSE для каждого угла: шум и Фурье.
+comparison.svg — наложение исходного, Фурье и эталонного контуров для худшего сечения.
+worst.csv — краткая сводка по худшему сечению.
+"""
+    worst = report["worst"]
+    worst_csv = (
+        "angle_deg,points,raw_dmax,fft_dmax,raw_rmse,fft_rmse\n"
+        f"{np.degrees(worst['angle']):.8g},{worst['points']},{worst['dmax']:.8g},"
+        f"{report['fft']['dmax']:.8g},{worst['rmse']:.8g},{report['fft']['rmse']:.8g}\n"
+    )
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(f"raw/{name}.txt", raw)
+        zf.writestr(f"smoothed/{name}-fft.txt", fft_buf.getvalue())
+        zf.writestr("comparison.csv", csv_buf.getvalue())
+        zf.writestr("comparison.svg", contour_svg(contours, ref_v))
+        zf.writestr("worst.csv", worst_csv)
+        zf.writestr("README.txt", readme)
+        if ref_path and Path(str(ref_path)).is_file():
+            zf.writestr(f"reference/{name}.obj", Path(str(ref_path)).read_bytes())
+    return out.getvalue(), f"{name}-contours.zip"
 
 
 def load_reference(path: str | Path):

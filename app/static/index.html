@@ -32,6 +32,7 @@
 <script defer src="/js/live.js?v={{APP_VERSION}}-{{APP_BUILD}}"></script>
 <script defer src="/js/tour.js?v={{APP_VERSION}}-{{APP_BUILD}}"></script>
 <script defer src="/js/results.js?v={{APP_VERSION}}-{{APP_BUILD}}"></script>
+<script defer src="/js/contours.js?v={{APP_VERSION}}-{{APP_BUILD}}"></script>
 <script defer src="/js/run.js?v={{APP_VERSION}}-{{APP_BUILD}}"></script>
 <script defer src="/js/releases.js?v={{APP_VERSION}}-{{APP_BUILD}}"></script>
 <script defer src="/js/shot.js?v={{APP_VERSION}}-{{APP_BUILD}}"></script>
@@ -289,6 +290,8 @@
           <button id="objBtn" type="button" title="Скачать OBJ активного окна (O)">OBJ</button>
           <button id="objSelBtn" type="button" title="Скачать только выделенные грани (Shift+O)" disabled>OBJ выделения</button>
           <a id="csvLink" class="btn" href="/api/export.csv" title="Все метрики в CSV">CSV</a>
+          <button id="contourBtn" type="button" title="Сравнить исходный, Фурье и эталонный контуры" disabled>Контуры</button>
+          <button id="contourZipBtn" type="button" title="Скачать контуры и сравнение в ZIP" disabled>ZIP</button>
           <button id="clearCache" class="danger-ghost" type="button" title="Удалить сохранённые результаты и загруженные файлы"><svg class="icon"><use href="#i-trash"/></svg>Очистить кеш</button>
         </div>
       </div>
@@ -360,6 +363,23 @@
         <output id="fullLiveSimplifyVal">100%</output>
       </div>
       <div id="fullLiveHint" class="full-live-note">применяется к активному окну</div>
+    </div>
+  </div>
+</div>
+
+<div id="contourModal" class="modal hidden">
+  <div class="modal-card contour-card" role="dialog" aria-modal="true" aria-labelledby="contourTitle">
+    <div class="modal-head">
+      <h2 id="contourTitle">Сравнение контуров</h2>
+      <button id="contourClose" class="help-close" type="button" title="Закрыть" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div id="contourSvg" class="contour-svg"><p>Загрузка сравнения…</p></div>
+      <div id="contourSummary" class="contour-summary"></div>
+      <div class="contour-actions">
+        <button id="contourZipModalBtn" type="button">Скачать ZIP с контурами</button>
+        <span id="contourZipState" class="muted"></span>
+      </div>
     </div>
   </div>
 </div>

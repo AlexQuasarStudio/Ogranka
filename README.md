@@ -11,7 +11,7 @@
 
 ## Что лежит в репозитории
 
-- `Dyachenko_AM.pdf` — собранная курсовая работа (39 страниц).
+- `Dyachenko_AM.pdf` — собранная курсовая работа (40 страниц).
 - `point-cloud-3d-recovery.pptx` — презентация (27 слайдов).
 - `Отчет/` — LaTeX-исходник отчёта, рисунки и скрипт сборки коллажей.
 - `app/` — приложение «Огранка»: полный конвейер в интерактивном окне.
@@ -99,7 +99,7 @@ python3 export3D_obj.py          # выгрузка OBJ
 
 | Путь | Назначение |
 |---|---|
-| `Dyachenko_AM.pdf` | Собранная курсовая работа, 39 страниц |
+| `Dyachenko_AM.pdf` | Собранная курсовая работа, 40 страниц |
 | `point-cloud-3d-recovery.pptx` | Презентация, 27 слайдов |
 | `deck.js` | Исходник презентации (PptxGenJS) |
 | `img/` | Картинки и фоны для презентации |
@@ -136,7 +136,7 @@ python3 export3D_obj.py          # выгрузка OBJ
 | `app/core/geometry.py`, `denoise.py`, `simplify.py`, `minimal.py`, `metrics.py`, `real_contours.py` | Геометрия, сглаживание, QEM, минимальный многогранник, метрики, реальные контуры |
 | `app/static/` | Интерфейс: HTML, CSS, JS, локальный three.js |
 | `app/static/app.js` | Запуск интерфейса: тема, связи элементов, горячие клавиши |
-| `app/static/js/` | `core.js`, `viewer.js`, `results.js`, `run.js`, `live.js`, `releases.js`, `shot.js`, `tour.js` |
+| `app/static/js/` | `core.js`, `viewer.js`, `results.js`, `contours.js`, `run.js`, `live.js`, `releases.js`, `shot.js`, `tour.js` |
 | `app/requirements.txt`, `app/requirements-build.txt` | Зависимости приложения и сборки |
 | `app/build_windows.bat`, `app/build_linux.sh` | Сборка `Ogranka.exe` (onefile) и AppImage с самопроверкой |
 | `app/build_version.py` | Генерирует `version_info.txt` и `build_info.py` из `config.py` |
@@ -156,6 +156,7 @@ python3 export3D_obj.py          # выгрузка OBJ
 | `reconstruct3D/render_real_scheme.py` | Схема полос и сечения |
 | `reconstruct3D/compare_real_contours.py` | Попарное сравнение контуров с эталонными силуэтами |
 | `reconstruct3D/render_contour_overlay.py` | Крупное наложение худших контуров на эталон |
+| `reconstruct3D/render_contour_slide.py` | Тёмная версия наложения для презентации |
 | `reconstruct3D/export3D_obj.py` | Экспорт оболочек и многогранников в OBJ |
 | `reconstruct3D/view3D.py` | Просмотр OBJ в окне с вращением |
 | `reconstruct3D/data3D/` | Синтетические точечные данные |
