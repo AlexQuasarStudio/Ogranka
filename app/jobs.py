@@ -327,6 +327,7 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
             )
             verts, faces = real_contours.bottom_cap(raw_verts, raw_faces)
             parts = gemstone.detect_parts(verts, faces)
+            facets = gemstone.facet_summary(verts, faces, parts)
         except Exception as exc:
             results.append({
                 "id": f"m{mi}:c{vi}",
@@ -370,6 +371,8 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
             "parts": ({k: parts[k] for k in
                        ("culet", "girdle", "table", "height", "girdle_width")}
                       if parts else None),
+            "facets": int(facets["facets"]) if facets else None,
+            "facet_boundaries": int(facets["boundaries"]) if facets else None,
         })
         if p.minimal:
             try:

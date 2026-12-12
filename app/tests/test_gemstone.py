@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from core.gemstone import classify_z, detect_parts, label_faces
+from core.gemstone import classify_z, cluster_facets, detect_parts, label_faces
 
 
 class GemstonePartsTest(unittest.TestCase):
@@ -21,3 +21,17 @@ class GemstonePartsTest(unittest.TestCase):
         self.assertEqual(len(labels), len(faces))
         self.assertIn("crown", labels)
         self.assertIn("pavilion", labels)
+
+
+class FacetClusteringTest(unittest.TestCase):
+    def test_cube_has_six_facets(self):
+        verts = np.array(
+            [[x, y, z] for z in (0.0, 1.0) for x in (-1.0, 1.0) for y in (-1.0, 1.0)],
+            float,
+        )
+        faces = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4],
+                 [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]]
+        labels, count, boundaries = cluster_facets(verts, faces, 5.0)
+        self.assertEqual(count, 6)
+        self.assertEqual(len(labels), len(faces))
+        self.assertGreater(boundaries, 0)

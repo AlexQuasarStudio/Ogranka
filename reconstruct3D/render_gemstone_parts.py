@@ -13,7 +13,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
-from core.gemstone import detect_parts, label_faces  # noqa: E402
+from core.gemstone import cluster_facets, detect_parts, label_faces  # noqa: E402
 from core.real_contours import load_reference  # noqa: E402
 
 DATA = ROOT / "reconstruct3D" / "real_data"
@@ -88,6 +88,49 @@ def figure(path, dark=False, size=(11.5, 4.0)):
     print("saved", path)
 
 
+def figure_facets(path, dark=False, angle_deg=12.0, size=(11.5, 4.0)):
+    bg = "#101820" if dark else "white"
+    fg = "#C8D6E5" if dark else "#111111"
+    fig = plt.figure(figsize=size, facecolor=bg)
+    cmap = plt.get_cmap("hsv")
+    for i, name in enumerate(MODELS, 1):
+        verts, faces = load_reference(DATA / f"{name}.obj")
+        labels, count, boundaries = cluster_facets(verts, faces, angle_deg)
+        polys = [[verts[j] for j in face] for face in faces]
+        colors = [cmap((label % max(1, count)) / max(1, count)) if label >= 0 else (0.6, 0.6, 0.6, 1)
+                  for label in labels]
+        ax = fig.add_subplot(1, 3, i, projection="3d")
+        ax.set_facecolor(bg)
+        ax.add_collection3d(Poly3DCollection(polys, facecolors=colors, edgecolors="none", alpha=0.98))
+        lo, hi = verts.min(axis=0), verts.max(axis=0)
+        center = (lo + hi) / 2
+        radius = float((hi - lo).max()) / 2 * 1.02
+        ax.set_xlim(center[0] - radius, center[0] + radius)
+        ax.set_ylim(center[1] - radius, center[1] + radius)
+        ax.set_zlim(center[2] - radius, center[2] + radius)
+        ax.set_box_aspect((1, 1, 1))
+        ax.set_axis_on()
+        ax.grid(True)
+        ax.locator_params(nbins=3)
+        ax.tick_params(colors=fg, labelsize=6, pad=0, length=2)
+        grid = "#3A4B5C" if dark else "#D0D0D0"
+        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+            axis._axinfo["grid"].update({"color": grid, "linewidth": 0.35})
+            axis.pane.set_facecolor((0.0, 0.0, 0.0, 0.0))
+            axis.pane.set_edgecolor(grid)
+        ax.set_xlabel("X", fontsize=7, color=fg, labelpad=-6)
+        ax.set_ylabel("Y", fontsize=7, color=fg, labelpad=-6)
+        ax.set_zlabel("Z", fontsize=7, color=fg, labelpad=-6)
+        ax.view_init(elev=20, azim=35)
+        ax.set_title(f"Образец {i}: {count} граней", fontsize=10, color=fg, pad=0)
+    fig.tight_layout(pad=0.3)
+    fig.savefig(path, facecolor=bg, bbox_inches="tight", pad_inches=0.04, dpi=190)
+    plt.close(fig)
+    print("saved", path)
+
+
 if __name__ == "__main__":
     figure(OUT / "fig_parts.png")
     figure(IMG / "deck_parts.png", dark=True)
+    figure_facets(OUT / "fig_facets.png")
+    figure_facets(IMG / "deck_facets.png", dark=True)

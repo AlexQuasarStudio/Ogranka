@@ -98,3 +98,69 @@ def label_faces(verts, faces, parts):
         pts = v[list(face)]
         labels.append(classify_z(float(pts[:, 2].mean()), parts))
     return labels
+
+
+def face_normals(verts, faces):
+    v = np.asarray(verts, float)
+    out = []
+    for face in faces:
+        pts = v[list(face)]
+        if len(pts) < 3:
+            out.append(None)
+            continue
+        n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        length = float(np.linalg.norm(n))
+        out.append(n / length if length > 1e-12 else None)
+    return out
+
+
+def cluster_facets(verts, faces, angle_deg: float = 12.0):
+    """Greedy normal clustering; returns per-face facet ids and edge count."""
+    normals = face_normals(verts, faces)
+    limit = np.cos(np.radians(float(angle_deg)))
+    reps = []
+    labels = []
+    for normal in normals:
+        if normal is None:
+            labels.append(-1)
+            continue
+        best, score = -1, -2.0
+        for i, rep in enumerate(reps):
+            dot = float(np.dot(normal, rep))
+            if dot > score:
+                best, score = i, dot
+        if best >= 0 and score >= limit:
+            labels.append(best)
+        else:
+            reps.append(normal)
+            labels.append(len(reps) - 1)
+    edges = set()
+    for face, label in zip(faces, labels):
+        for i, j in zip(face, list(face)[1:] + list(face)[:1]):
+            a, b = (i, j) if i < j else (j, i)
+            edges.add((a, b, label))
+    boundaries = set()
+    by_edge = {}
+    for i, j, label in edges:
+        by_edge.setdefault((i, j), []).append(label)
+    for pair, owners in by_edge.items():
+        if len(set(owners)) > 1:
+            boundaries.add(pair)
+    return labels, len(reps), len(boundaries)
+
+
+def facet_summary(verts, faces, parts=None, angle_deg: float = 12.0):
+    labels, count, boundaries = cluster_facets(verts, faces, angle_deg)
+    zones = {}
+    if parts is not None:
+        for face, label in zip(faces, labels):
+            if label < 0:
+                continue
+            zone = classify_z(float(np.asarray(verts, float)[list(face)][:, 2].mean()), parts)
+            zones[zone] = zones.get(zone, 0) + 1
+    return {
+        "facets": int(count),
+        "boundaries": int(boundaries),
+        "zones": zones,
+        "labels": labels,
+    }

@@ -62,7 +62,8 @@ async function renderModel() {
       const f = (v) => (v == null ? "—" : (+v).toFixed(3));
       $("partsInfo").textContent =
         `Части: коллет z=${f(p.culet)} · павильон ${f(p.girdle - p.culet)} · ` +
-        `рундист z=${f(p.girdle)} · корона ${f(p.table - p.girdle)} · площадка z=${f(p.table)}`;
+        `рундист z=${f(p.girdle)} · корона ${f(p.table - p.girdle)} · площадка z=${f(p.table)}` +
+        (withParts.facets ? ` · граней ${withParts.facets}` : "");
     }
   }
   if (typeof updateContourButtons === "function") updateContourButtons();
