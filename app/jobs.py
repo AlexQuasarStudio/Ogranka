@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 import paths
-from core import pipeline, real_contours
+from core import gemstone, pipeline, real_contours
 from core.variants import ModelSections
 from platform_ui import console_print
 from sources import prepare_source, quality
@@ -320,12 +320,13 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         report(f"контуры · {METHOD_NAMES[method]}", 0.08 + 0.82 * vi / max(1, len(methods)))
         started = time.time()
         try:
-            verts, faces, used = real_contours.visual_hull(
+            raw_verts, raw_faces, used = real_contours.visual_hull(
                 contours, method,
                 harmonics=max(1, p.harmonics), window=max(1, p.window),
                 layers=max(80, p.layers), max_points=800,
             )
-            verts, faces = real_contours.bottom_cap(verts, faces)
+            verts, faces = real_contours.bottom_cap(raw_verts, raw_faces)
+            parts = gemstone.detect_parts(verts, faces)
         except Exception as exc:
             results.append({
                 "id": f"m{mi}:c{vi}",
@@ -366,11 +367,14 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
             "points": total_points,
             "time": round(time.time() - started, 2),
             "layers": used,
+            "parts": ({k: parts[k] for k in
+                       ("culet", "girdle", "table", "height", "girdle_width")}
+                      if parts else None),
         })
         if p.minimal:
             try:
                 mp = pipeline.minimal_polyhedron(
-                    verts, angle_tol_deg=p.angle, loss_target=p.loss, hull=(verts, faces)
+                    raw_verts, angle_tol_deg=p.angle, loss_target=p.loss, hull=(raw_verts, raw_faces)
                 )
                 mv, mf = pipeline.polygons_to_mesh(mp["polygons"])
                 mm = {}

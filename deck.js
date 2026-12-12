@@ -582,13 +582,8 @@ async function main() {
   // 21 — Реальные данные: что дано
   const s20 = pptx.addSlide();
   s20.background = { color: P.bg };
-  K.addHeader(s20, "Реальные данные", "Три модели, контуры и эталонные OBJ");
-  const refNames = ["Образец 1", "Образец 2", "Образец 3"];
-  for (let i = 0; i < 3; i += 1) {
-    const x = 0.55 + i * 2.15;
-    s20.addImage(H.imageSizingContain(path.join(IMG, `deck_ref_${i + 1}.png`), x, 1.35, 2.0, 1.9));
-    s20.addText(refNames[i], { x, y: 3.15, w: 2.0, h: 0.3, fontFace: FONT, fontSize: 10.5, bold: true, color: P.accent, align: "center", valign: "top" });
-  }
+  K.addHeader(s20, "Реальные данные", "Три модели, контуры и части огранки");
+  s20.addImage(H.imageSizingContain(path.join(__dirname, "img/deck_parts.png"), 0.5, 1.35, 6.5, 2.75));
   K.card(s20, 7.25, 1.35, 5.5, 2.45, CARD);
   s20.addText("Что дано", { x: 7.6, y: 1.6, w: 4.8, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(s20, [

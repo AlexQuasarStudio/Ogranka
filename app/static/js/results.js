@@ -53,6 +53,18 @@ async function renderModel() {
     populateViewer(v, i);
   });
   renderTable(model.results);
+  const withParts = model.results.find((r) => r.parts);
+  if ($("partsInfo")) {
+    if (!withParts) {
+      $("partsInfo").textContent = "Части: —";
+    } else {
+      const p = withParts.parts;
+      const f = (v) => (v == null ? "—" : (+v).toFixed(3));
+      $("partsInfo").textContent =
+        `Части: коллет z=${f(p.culet)} · павильон ${f(p.girdle - p.culet)} · ` +
+        `рундист z=${f(p.girdle)} · корона ${f(p.table - p.girdle)} · площадка z=${f(p.table)}`;
+    }
+  }
   if (typeof updateContourButtons === "function") updateContourButtons();
   App.viewers.forEach((v) => { v.select.onchange = () => { setActiveViewer(v); loadViewer(v); }; });
   await loadAllViewers();

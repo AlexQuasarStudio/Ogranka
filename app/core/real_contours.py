@@ -332,12 +332,13 @@ def _nearest_on_polyline(point, polygon):
     return q[i], float(d[i])
 
 
-def bottom_cap(verts, faces, ratio: float = 0.006, rings: int = 6):
-    """Close the lowest flat layer with a shallow rounded cap.
+def bottom_cap(verts, faces, ratio: float = 0.006):
+    """Close the lowest flat layer with a flat culet facet.
 
-    The scanner contours stop at the support plane while the real body often
-    continues a little lower.  The cap depth is a fraction of the body height
-    (1 % by default); this is a geometric prior, not a fit to the reference.
+    Scanner contours stop at the support plane while the reference body has a
+    small flat culet below it.  Extruding the lowest polygon by a small
+    fraction of the height is a geometric prior; it is not fitted to the
+    reference.
     """
     v = np.asarray(verts, float)
     if len(v) < 4 or ratio <= 0:
@@ -345,26 +346,18 @@ def bottom_cap(verts, faces, ratio: float = 0.006, rings: int = 6):
     span = float(v[:, 2].max() - v[:, 2].min())
     if span <= 0:
         return v, faces
-    tol = max(1e-7, span * 1e-7)
     zmin = float(v[:, 2].min())
-    bottom = v[np.abs(v[:, 2] - zmin) <= tol]
+    bottom = v[np.abs(v[:, 2] - zmin) <= max(1e-7, span * 1e-7)]
     if len(bottom) < 3:
         return v, faces
-    center = bottom[:, :2].mean(axis=0)
-    depth = span * float(ratio)
-    extra = []
-    for k in range(1, max(1, int(rings)) + 1):
-        t = k / max(1, int(rings))
-        scale = float(np.sqrt(max(0.0, 1.0 - t * t)))
-        z = zmin - depth * t
-        for point in bottom[:, :2]:
-            extra.append([center[0] + (point[0] - center[0]) * scale,
-                          center[1] + (point[1] - center[1]) * scale, z])
-    points = np.vstack([v, np.asarray(extra, float)])
+    z = zmin - span * float(ratio)
+    extra = np.column_stack([bottom[:, 0], bottom[:, 1], np.full(len(bottom), z)])
+    points = np.vstack([v, extra])
     hull = ConvexHull(points)
     remap = np.full(len(points), -1, dtype=np.int64)
     remap[hull.vertices] = np.arange(len(hull.vertices))
     return points[hull.vertices], remap[hull.simplices].tolist()
+
 
 
 def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: int = 0):
