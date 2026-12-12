@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import csv
-import html
 import io
 import re
 import zipfile
@@ -182,7 +181,6 @@ def visual_hull(contours, method: str = "none", harmonics: int = 32, window: int
             strips[j].append(np.r_[direction, -hi])
             strips[j].append(np.r_[-direction, lo])
     cloud = []
-    center = None
     used = 0
     for z, hs in zip(zs, strips):
         if len(hs) < 6:
@@ -486,7 +484,7 @@ def contour_svg(contours, ref_verts=None, width=1000, height=640):
     if ref is not None:
         pieces.append(f'<path d="{_svg_path(ref, inset_box, inset_bounds)}" fill="none" stroke="#C0504D" stroke-width="2"/>')
     pieces.append(_svg_line(p, qn, inset_box, inset_bounds, "#D62728", 3))
-    pieces.append(f'<text x="725" y="108" font-family="Arial, sans-serif" font-size="13" fill="#111111">увеличение в точке dmax</text>')
+    pieces.append('<text x="725" y="108" font-family="Arial, sans-serif" font-size="13" fill="#111111">увеличение в точке dmax</text>')
     pieces.append('</svg>')
     return "".join(pieces)
 

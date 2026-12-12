@@ -84,7 +84,7 @@ def scan_folder(folder: str) -> list[dict]:
     if direct:
         return [direct]
     contours = []
-    for base, dirs, files in os.walk(root):
+    for base, dirs, _files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "__MACOSX")
         for name in dirs:
             item = _contour_source(os.path.join(base, name))
