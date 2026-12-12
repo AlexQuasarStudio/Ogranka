@@ -1824,6 +1824,11 @@ async function loadViewer(v) {
   try {
     const r = await meshOf(id);
     if (v.loadSeq !== seq) return;
+    const demoDiamond = model?.source?.kind === "demo" && model.source.name === "diamond";
+    if (demoDiamond && App.mode === "solid_edges") {
+      App.mode = "parts";
+      $("colorMode").value = "parts";
+    }
     v.setMesh(r.mesh, App.mode, !!v.mesh, r.parts);
     v.applySelection(App.sel);
     syncViewerIds(v);

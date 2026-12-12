@@ -471,6 +471,13 @@ def _run_model(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         ]
         for future in futures:
             results.extend(future.result())
+    if source.get("kind") == "demo" and source.get("name") == "diamond":
+        parts = gemstone.detect_parts(v, faces)
+        if parts:
+            summary = {k: parts[k] for k in
+                       ("culet", "girdle", "table", "height", "girdle_width")}
+            for item in results:
+                item["parts"] = summary
     mreport("модель готова", 0.96)
     return title, results
 

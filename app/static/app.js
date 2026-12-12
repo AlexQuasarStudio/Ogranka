@@ -503,8 +503,8 @@ function init() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const code = e.code || "";
     const k = code.startsWith("Key") ? code.slice(3).toLowerCase() : e.key.toLowerCase();
-    const modes = ["solid_edges", "solid", "face", "area", "wire", "edges", "points"];
-    const num = /^([1-7])$/.exec(e.key) || (!e.shiftKey && /^Digit([1-7])$/.exec(code));
+    const modes = ["solid_edges", "solid", "face", "parts", "area", "wire", "edges", "points"];
+    const num = /^([1-8])$/.exec(e.key) || (!e.shiftKey && /^Digit([1-8])$/.exec(code));
     if (num) { setViewMode(modes[+num[1] - 1]); e.preventDefault(); return; }
     if (e.code === "BracketLeft" || e.code === "BracketRight") {
       e.preventDefault();
