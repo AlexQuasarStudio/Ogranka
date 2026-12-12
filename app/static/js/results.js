@@ -60,9 +60,13 @@ async function renderModel() {
     } else {
       const p = withParts.parts;
       const f = (v) => (v == null ? "—" : (+v).toFixed(3));
-      $("partsInfo").textContent =
-        `Части: коллет z=${f(p.culet)} · павильон ${f(p.girdle - p.culet)} · ` +
-        `рундист z=${f(p.girdle)} · корона ${f(p.table - p.girdle)} · площадка z=${f(p.table)}` +
+      const dot = (color, label) => `<span class="part-dot" style="background:${color}"></span>${label}`;
+      $("partsInfo").innerHTML =
+        `Части: ${dot("#e05a57", "коллет")} z=${f(p.culet)} · ` +
+        `${dot("#5ba85a", "павильон")} ${f(p.girdle - p.culet)} · ` +
+        `${dot("#f2994a", "рундист")} z=${f(p.girdle)} · ` +
+        `${dot("#4f9bd9", "корона")} ${f(p.table - p.girdle)} · ` +
+        `${dot("#f2c94c", "площадка")} z=${f(p.table)}` +
         (withParts.facets ? ` · граней ${withParts.facets}` : "");
     }
   }

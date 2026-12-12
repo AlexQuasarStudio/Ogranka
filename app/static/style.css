@@ -898,3 +898,5 @@ body.shot-open { overflow: hidden; }
   .contour-body { grid-template-columns: 1fr; }
   .contour-summary { border-left: 0; border-top: 1px solid var(--border); }
 }
+.part-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 4px 0 8px; vertical-align: middle; }
+.part-dot:first-child { margin-left: 0; }

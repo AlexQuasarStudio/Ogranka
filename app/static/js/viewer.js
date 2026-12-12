@@ -105,6 +105,8 @@ class Viewer {
     this.vertFaces = [];
     this.edgeTol = 0.1;
     this.mode = "solid_edges";
+    this.parts = null;
+    this.facePart = null;
     this.selTarget = "face";
     this.boxSelect = false;
     this.boxDrag = null;
@@ -486,9 +488,10 @@ class Viewer {
     if (span) span.textContent = text;
   }
 
-  setMesh(mesh, mode, keepView = false) {
+  setMesh(mesh, mode, keepView = false, parts = null) {
     this.cancelBoxWork();
     this.mesh = mesh;
+    this.parts = parts || null;
     this.mode = mode;
     this.card.classList.toggle("is-empty", !(mesh && mesh.v && mesh.v.length));
     if (!mesh || !mesh.v || !mesh.f) {
@@ -549,6 +552,31 @@ class Viewer {
       const outward = n[0] * (c[0] - center[0]) + n[1] * (c[1] - center[1]) + n[2] * (c[2] - center[2]);
       return outward < 0 ? [-n[0], -n[1], -n[2]] : n;
     });
+    this.facePart = null;
+    if (this.parts && this.faceCentroids.length) {
+      const p = this.parts;
+      const span = Number(p.table) - Number(p.culet);
+      const near = Math.abs(span) * 0.012;
+      const colors = {
+        culet: new THREE.Color(0xe05a57),
+        pavilion: new THREE.Color(0x5ba85a),
+        girdle: new THREE.Color(0xf2994a),
+        crown: new THREE.Color(0x4f9bd9),
+        table: new THREE.Color(0xf2c94c),
+      };
+      const zone = (z) => {
+        if (z <= Number(p.culet) + near) return "culet";
+        if (z >= Number(p.table) - near) return "table";
+        if (Math.abs(z - Number(p.girdle)) <= near) return "girdle";
+        return z < Number(p.girdle) ? "pavilion" : "crown";
+      };
+      const arr = new Float32Array(this.faceCentroids.length * 3);
+      this.faceCentroids.forEach((c, i) => {
+        const col = colors[zone(c[2])];
+        arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b;
+      });
+      this.facePart = arr;
+    }
     this.facePolys = faces.map((f) => f.map((i) => v[i]));
     this.faceRadii = this.facePolys.map((poly, fi) => {
       const c = this.faceCentroids[fi];
@@ -698,12 +726,14 @@ class Viewer {
     }
     const geom = new THREE.BufferGeometry();
     geom.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const useColors = mode === "face" || mode === "area" || this.hlFaces.size > 0;
+    const useColors = mode === "face" || mode === "area"
+      || (mode === "parts" && !!this.facePart) || this.hlFaces.size > 0;
     if (useColors) {
       const col = new Float32Array(nt * 9);
       const base = new THREE.Color(VIEW_COLORS.fill);
       const hl = new THREE.Color(VIEW_COLORS.highlight);
-      const palette = mode === "face" ? this.faceHue : (mode === "area" ? this.faceArea : null);
+      const palette = mode === "face" ? this.faceHue
+        : (mode === "area" ? this.faceArea : (mode === "parts" ? this.facePart : null));
       for (let ti = 0; ti < nt; ti++) {
         const fi = triFace[ti];
         let r, g, b;
@@ -1794,7 +1824,7 @@ async function loadViewer(v) {
   try {
     const r = await meshOf(id);
     if (v.loadSeq !== seq) return;
-    v.setMesh(r.mesh, App.mode, !!v.mesh);
+    v.setMesh(r.mesh, App.mode, !!v.mesh, r.parts);
     v.applySelection(App.sel);
     syncViewerIds(v);
     const m = r.metrics || {};

@@ -98,7 +98,7 @@ function applyLive(result, target) {
   App.sel.polys = [];
   App.sel.ids = [];
   App.sel.anchor = null;
-  v.setMesh(result.mesh, App.mode, true);
+  v.setMesh(result.mesh, App.mode, true, result.parts);
   const m = result.metrics || {};
   v.meta.innerHTML = `живой · MSE ${fmt(m.mse)} · RMSE ${fmt(m.rmse)} · dmax ${fmt(m.dmax)} · ${result.time != null ? result.time + " с" : "—"}`;
   broadcastSelection();
