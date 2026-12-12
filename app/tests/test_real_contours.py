@@ -106,6 +106,29 @@ class ContourExportTest(unittest.TestCase):
         self.assertTrue(svg.startswith("<svg"))
         self.assertIn("увеличение", svg)
 
+    def test_archive_without_reference(self):
+        with tempfile.TemporaryDirectory() as root:
+            raw = os.path.join(root, "AllMergedContours")
+            payload = (
+                "# shadow point cont 3D ind 0 size 4\n# angle 0\n"
+                "0 0 0\n1 0 0\n1 0 1\n0 0 1\n"
+            )
+            with open(raw, "w", encoding="utf-8") as fh:
+                fh.write(payload)
+            contours = real_contours.parse_contours(raw)
+            report = real_contours.contour_report(contours)
+            self.assertFalse(report["reference"])
+            svg = real_contours.contour_svg(contours)
+            self.assertIn("без эталона", svg)
+            data, name = real_contours.contours_archive({
+                "path": raw, "name": "model",
+            })
+        self.assertTrue(data.startswith(b"PK"))
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            self.assertIn("raw/model.txt", zf.namelist())
+            self.assertNotIn("reference/model.obj", zf.namelist())
+            self.assertEqual(zf.read("raw/model.txt").decode(), payload)
+
     def test_archive_contains_raw_and_svg(self):
         with tempfile.TemporaryDirectory() as root:
             model = os.path.join(root, "model")
@@ -130,6 +153,19 @@ class ContourExportTest(unittest.TestCase):
         self.assertIn("raw/model.txt", names)
         self.assertIn("comparison.svg", names)
         self.assertIn("comparison.csv", names)
+
+
+class BottomCapTest(unittest.TestCase):
+    def test_cap_extends_below_bottom(self):
+        cube = np.array(
+            [[x, y, z] for z in (0.0, 2.0) for x in (-1.0, 1.0) for y in (-1.0, 1.0)],
+            float,
+        )
+        faces = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4],
+                 [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]]
+        v, f = real_contours.bottom_cap(cube, faces, ratio=0.05)
+        self.assertLess(float(v[:, 2].min()), -0.05)
+        self.assertGreater(len(f), 0)
 
 
 class SurfaceMetricsTest(unittest.TestCase):

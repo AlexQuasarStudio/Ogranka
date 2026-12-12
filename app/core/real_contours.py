@@ -298,8 +298,67 @@ def _nearest_on_polyline(point, polygon):
     return q[i], float(d[i])
 
 
-def contour_report(contours, ref_verts):
-    """Worst raw contour and the FFT contour at the same angle."""
+def bottom_cap(verts, faces, ratio: float = 0.006, rings: int = 6):
+    """Close the lowest flat layer with a shallow rounded cap.
+
+    The scanner contours stop at the support plane while the real body often
+    continues a little lower.  The cap depth is a fraction of the body height
+    (1 % by default); this is a geometric prior, not a fit to the reference.
+    """
+    v = np.asarray(verts, float)
+    if len(v) < 4 or ratio <= 0:
+        return v, faces
+    span = float(v[:, 2].max() - v[:, 2].min())
+    if span <= 0:
+        return v, faces
+    tol = max(1e-7, span * 1e-7)
+    zmin = float(v[:, 2].min())
+    bottom = v[np.abs(v[:, 2] - zmin) <= tol]
+    if len(bottom) < 3:
+        return v, faces
+    center = bottom[:, :2].mean(axis=0)
+    depth = span * float(ratio)
+    extra = []
+    for k in range(1, max(1, int(rings)) + 1):
+        t = k / max(1, int(rings))
+        scale = float(np.sqrt(max(0.0, 1.0 - t * t)))
+        z = zmin - depth * t
+        for point in bottom[:, :2]:
+            extra.append([center[0] + (point[0] - center[0]) * scale,
+                          center[1] + (point[1] - center[1]) * scale, z])
+    points = np.vstack([v, np.asarray(extra, float)])
+    hull = ConvexHull(points)
+    remap = np.full(len(points), -1, dtype=np.int64)
+    remap[hull.vertices] = np.arange(len(hull.vertices))
+    return points[hull.vertices], remap[hull.simplices].tolist()
+
+
+def contour_report(contours, ref_verts=None):
+    """Worst contour; with a reference, compare both contours to its silhouette."""
+    if ref_verts is None:
+        rows = []
+        for angle, points in contours:
+            q = contour_2d(points, float(angle))
+            fft = smooth_contour(q, "fft", 32, 5)
+            metrics = contour_deviation(fft, q)
+            rows.append({
+                "angle": float(angle),
+                "angle_deg": float(np.degrees(angle)),
+                "points": int(len(points)),
+                **metrics,
+            })
+        if not rows:
+            raise ValueError("нет контуров для сравнения")
+        worst = max(rows, key=lambda row: (row["dmax"], row["rmse"]))
+        return {
+            "rows": rows,
+            "worst": worst,
+            "mean_dmax": float(np.mean([row["dmax"] for row in rows])),
+            "angle": float(worst["angle"]),
+            "points": int(worst["points"]),
+            "fft": worst,
+            "reference": False,
+        }
     result = compare_contours(contours, ref_verts)
     worst = result["worst"]
     angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
@@ -312,7 +371,9 @@ def contour_report(contours, ref_verts):
         "angle": float(angle),
         "points": int(len(points)),
         "fft": fft_metrics,
+        "reference": True,
     }
+
 
 
 def _svg_map(point, box, bounds):
@@ -352,15 +413,20 @@ def _svg_grid(box, bounds):
     return "".join(parts)
 
 
-def contour_svg(contours, ref_verts, width=1000, height=640):
-    """Self-contained SVG with a full overlay and an automatic zoom."""
+def contour_svg(contours, ref_verts=None, width=1000, height=640):
+    """Self-contained SVG with a full overlay and an automatic zoom.
+
+    Without a reference OBJ, the second curve is the FFT-smoothed contour and
+    the highlighted segment is the largest change introduced by smoothing.
+    """
     report = contour_report(contours, ref_verts)
     angle, points = min(contours, key=lambda item: abs(item[0] - report["angle"]))
     q = contour_2d(points, float(angle))
-    ref = reference_silhouette(ref_verts, float(angle))
     fft = smooth_contour(q, "fft", 32, 5)
+    ref = reference_silhouette(ref_verts, float(angle)) if ref_verts is not None else None
+    target = ref if ref is not None else fft
     a = resample_contour(q, 720)
-    b = resample_contour(ref, 720)
+    b = resample_contour(target, 720)
     dist = []
     nearest = []
     for point in a:
@@ -370,7 +436,7 @@ def contour_svg(contours, ref_verts, width=1000, height=640):
     i = int(np.argmax(dist))
     p, qn, dmax = a[i], nearest[i], float(dist[i])
     fft_dmax = float(report["fft"]["dmax"])
-    all_points = np.vstack([np.asarray(q), np.asarray(fft), np.asarray(ref)])
+    all_points = np.vstack([np.asarray(q), np.asarray(fft)] + ([np.asarray(ref)] if ref is not None else []))
     lo = all_points.min(axis=0)
     hi = all_points.max(axis=0)
     pad = 0.06 * np.maximum(hi - lo, 1e-9)
@@ -379,24 +445,36 @@ def contour_svg(contours, ref_verts, width=1000, height=640):
     inset_box = (725, 120, 225, 225)
     zoom = max(0.10, 5.0 * dmax)
     inset_bounds = (p[0] - zoom, p[0] + zoom, p[1] - zoom, p[1] + zoom)
+    if ref is not None:
+        subtitle = f"dmax: исходный {dmax:.4f} · Фурье {fft_dmax:.4f}; красный отрезок — максимальное отклонение"
+        title = f"Сравнение контуров: α={np.degrees(angle):.2f}°"
+    else:
+        subtitle = f"эталон не найден; красный отрезок — максимальное изменение после Фурье ({dmax:.4f})"
+        title = f"Сравнение контуров без эталона: α={np.degrees(angle):.2f}°"
     pieces = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%">',
         '<rect width="100%" height="100%" fill="#ffffff"/>',
-        f'<text x="24" y="28" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#111111">Сравнение контуров: α={np.degrees(angle):.2f}°</text>',
-        f'<text x="24" y="52" font-family="Arial, sans-serif" font-size="12" fill="#555555">dmax: исходный {dmax:.4f} · Фурье {fft_dmax:.4f}; красный отрезок — максимальное отклонение</text>',
+        f'<text x="24" y="28" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#111111">{title}</text>',
+        f'<text x="24" y="52" font-family="Arial, sans-serif" font-size="12" fill="#555555">{subtitle}</text>',
         '<line x1="25" y1="68" x2="48" y2="68" stroke="#6A1B9A" stroke-width="2.8" stroke-dasharray="6 4"/>',
         '<text x="54" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">исходный шумный</text>',
         '<line x1="168" y1="68" x2="191" y2="68" stroke="#2E8B57" stroke-width="2.2"/>',
         '<text x="197" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">Фурье + МНК</text>',
-        '<line x1="292" y1="68" x2="315" y2="68" stroke="#C0504D" stroke-width="2.2"/>',
-        '<text x="321" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">эталонный OBJ</text>',
+    ]
+    if ref is not None:
+        pieces.extend([
+            '<line x1="292" y1="68" x2="315" y2="68" stroke="#C0504D" stroke-width="2.2"/>',
+            '<text x="321" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">эталонный OBJ</text>',
+        ])
+    pieces.extend([
         _svg_grid(box, bounds),
         '<text x="62" y="588" font-family="Arial, sans-serif" font-size="11" fill="#333333">u = x sin α + y cos α</text>',
         '<text x="18" y="330" font-family="Arial, sans-serif" font-size="11" fill="#333333" transform="rotate(-90 18 330)">z</text>',
-    ]
+    ])
     pieces.append(f'<path d="{_svg_path(q, box, bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.8" stroke-dasharray="6 4"/>')
     pieces.append(f'<path d="{_svg_path(fft, box, bounds)}" fill="none" stroke="#2E8B57" stroke-width="2.2"/>')
-    pieces.append(f'<path d="{_svg_path(ref, box, bounds)}" fill="none" stroke="#C0504D" stroke-width="2.2"/>')
+    if ref is not None:
+        pieces.append(f'<path d="{_svg_path(ref, box, bounds)}" fill="none" stroke="#C0504D" stroke-width="2.2"/>')
     pieces.append(_svg_line(p, qn, box, bounds, "#D62728", 3))
     for idx in range(0, len(a), 20):
         x, y = _svg_map(a[idx], box, bounds)
@@ -405,15 +483,21 @@ def contour_svg(contours, ref_verts, width=1000, height=640):
     pieces.append(_svg_grid(inset_box, inset_bounds))
     pieces.append(f'<path d="{_svg_path(q, inset_box, inset_bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.4" stroke-dasharray="5 4"/>')
     pieces.append(f'<path d="{_svg_path(fft, inset_box, inset_bounds)}" fill="none" stroke="#2E8B57" stroke-width="2"/>')
-    pieces.append(f'<path d="{_svg_path(ref, inset_box, inset_bounds)}" fill="none" stroke="#C0504D" stroke-width="2"/>')
+    if ref is not None:
+        pieces.append(f'<path d="{_svg_path(ref, inset_box, inset_bounds)}" fill="none" stroke="#C0504D" stroke-width="2"/>')
     pieces.append(_svg_line(p, qn, inset_box, inset_bounds, "#D62728", 3))
     pieces.append(f'<text x="725" y="108" font-family="Arial, sans-serif" font-size="13" fill="#111111">увеличение в точке dmax</text>')
     pieces.append('</svg>')
     return "".join(pieces)
 
 
+
 def contours_archive(source: dict) -> tuple[bytes, str]:
-    """ZIP with raw contours, FFT-smoothed contours, metrics and an SVG."""
+    """ZIP with raw contours, FFT-smoothed contours, metrics and an SVG.
+
+    The reference OBJ is optional: without it the archive contains the raw and
+    smoothed contours, their mutual deviation and no ``reference/`` folder.
+    """
     path = Path(str(source.get("path") or ""))
     if not path.is_file():
         raise ValueError("файл контуров не найден")
@@ -423,25 +507,33 @@ def contours_archive(source: dict) -> tuple[bytes, str]:
     ref_v = None
     if ref_path and Path(str(ref_path)).is_file():
         ref_v = load_reference(str(ref_path))[0]
-    if ref_v is None:
-        raise ValueError("не найден эталонный OBJ")
     report = contour_report(contours, ref_v)
 
     raw = path.read_bytes()
     smoothed = []
     rows = []
     for angle, points in contours:
-        q = smooth_contour(contour_2d(points, float(angle)), "fft", 32, 5)
-        xyz = to_3d(q, float(angle))
+        q = contour_2d(points, float(angle))
+        fft = smooth_contour(q, "fft", 32, 5)
+        xyz = to_3d(fft, float(angle))
         smoothed.append((float(angle), xyz))
-        ref = reference_silhouette(ref_v, float(angle))
-        raw_m = contour_deviation(contour_2d(points, float(angle)), ref)
-        fft_m = contour_deviation(q, ref)
-        rows.append([np.degrees(angle), len(points), raw_m["dmax"], fft_m["dmax"], raw_m["mean"], fft_m["mean"], raw_m["rmse"], fft_m["rmse"]])
+        if ref_v is not None:
+            ref = reference_silhouette(ref_v, float(angle))
+            raw_m = contour_deviation(q, ref)
+            fft_m = contour_deviation(fft, ref)
+            rows.append([np.degrees(angle), len(points), raw_m["dmax"], fft_m["dmax"],
+                         raw_m["mean"], fft_m["mean"], raw_m["rmse"], fft_m["rmse"]])
+        else:
+            m = contour_deviation(fft, q)
+            rows.append([np.degrees(angle), len(points), m["dmax"], m["mean"], m["rmse"]])
 
     csv_buf = io.StringIO()
     writer = csv.writer(csv_buf)
-    writer.writerow(["angle_deg", "points", "raw_dmax", "fft_dmax", "raw_mean", "fft_mean", "raw_rmse", "fft_rmse"])
+    if ref_v is not None:
+        writer.writerow(["angle_deg", "points", "raw_dmax", "fft_dmax",
+                         "raw_mean", "fft_mean", "raw_rmse", "fft_rmse"])
+    else:
+        writer.writerow(["angle_deg", "points", "fft_dmax", "fft_mean", "fft_rmse"])
     writer.writerows(rows)
 
     fft_buf = io.StringIO()
@@ -451,7 +543,8 @@ def contours_archive(source: dict) -> tuple[bytes, str]:
         for x, y, z in xyz:
             fft_buf.write(f"{x:.8g} {y:.8g} {z:.8g}\n")
 
-    readme = """Архив контуров Огранки
+    if ref_v is not None:
+        readme = """Архив контуров Огранки
 
 raw/AllMergedContours — исходный шумный контур.
 smoothed/fft-AllMergedContours — тот же контур после Фурье + МНК (32 гармоники).
@@ -460,12 +553,27 @@ comparison.csv — dmax, mean и RMSE для каждого угла: шум и 
 comparison.svg — наложение исходного, Фурье и эталонного контуров для худшего сечения.
 worst.csv — краткая сводка по худшему сечению.
 """
+    else:
+        readme = """Архив контуров Огранки (без эталонного OBJ)
+
+raw/AllMergedContours — исходный шумный контур.
+smoothed/fft-AllMergedContours — тот же контур после Фурье + МНК (32 гармоники).
+comparison.csv — отличие Фурье-контура от исходного для каждого угла.
+comparison.svg — наложение исходного и Фурье-контуров для сечения с максимальным изменением.
+worst.csv — краткая сводка по этому сечению.
+"""
     worst = report["worst"]
-    worst_csv = (
-        "angle_deg,points,raw_dmax,fft_dmax,raw_rmse,fft_rmse\n"
-        f"{np.degrees(worst['angle']):.8g},{worst['points']},{worst['dmax']:.8g},"
-        f"{report['fft']['dmax']:.8g},{worst['rmse']:.8g},{report['fft']['rmse']:.8g}\n"
-    )
+    if ref_v is not None:
+        worst_csv = (
+            "angle_deg,points,raw_dmax,fft_dmax,raw_rmse,fft_rmse\n"
+            f"{np.degrees(worst['angle']):.8g},{worst['points']},{worst['dmax']:.8g},"
+            f"{report['fft']['dmax']:.8g},{worst['rmse']:.8g},{report['fft']['rmse']:.8g}\n"
+        )
+    else:
+        worst_csv = (
+            "angle_deg,points,fft_dmax,fft_rmse\n"
+            f"{np.degrees(worst['angle']):.8g},{worst['points']},{worst['dmax']:.8g},{worst['rmse']:.8g}\n"
+        )
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr(f"raw/{name}.txt", raw)
@@ -477,6 +585,7 @@ worst.csv — краткая сводка по худшему сечению.
         if ref_path and Path(str(ref_path)).is_file():
             zf.writestr(f"reference/{name}.obj", Path(str(ref_path)).read_bytes())
     return out.getvalue(), f"{name}-contours.zip"
+
 
 
 def load_reference(path: str | Path):

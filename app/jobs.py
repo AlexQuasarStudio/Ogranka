@@ -323,6 +323,7 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
                 harmonics=max(1, p.harmonics), window=max(1, p.window),
                 layers=max(80, p.layers), max_points=800,
             )
+            verts, faces = real_contours.bottom_cap(verts, faces)
         except Exception as exc:
             results.append({
                 "id": f"m{mi}:c{vi}",

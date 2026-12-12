@@ -24,6 +24,11 @@ function contourValue(v) {
 
 function contourSummary(data) {
   const w = data.worst || {};
+  if (data.reference === false) {
+    return `<h3>Без эталонного OBJ: α = ${Number(data.angle_deg || 0).toFixed(2)}°</h3>
+      <p class="muted">Точек в контуре: ${Number(data.points || 0)}. Показано максимальное изменение, которое вносит Фурье + МНК; сравнение с эталоном недоступно.</p>
+      <div class="table-wrap" style="max-height:none"><table><thead><tr><th>Фурье − исходный</th><th>dmax</th><th>mean</th><th>RMSE</th></tr></thead><tbody><tr><td>изменение</td><td>${contourValue(w.dmax)}</td><td>${contourValue(w.mean)}</td><td>${contourValue(w.rmse)}</td></tr></tbody></table></div>`;
+  }
   const f = data.fft || {};
   const rows = [
     ["исходный шумный", w],

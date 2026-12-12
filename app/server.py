@@ -300,8 +300,6 @@ class Handler(SimpleHTTPRequestHandler):
             ref_v = None
             if source.get("ref") and os.path.isfile(source["ref"]):
                 ref_v, _ = real_contours.load_reference(source["ref"])
-            if ref_v is None:
-                raise ValueError("не найден эталонный OBJ")
             report = real_contours.contour_report(contours, ref_v)
             svg = real_contours.contour_svg(contours, ref_v)
         except Exception as exc:
@@ -313,6 +311,7 @@ class Handler(SimpleHTTPRequestHandler):
             "worst": report["worst"],
             "fft": report["fft"],
             "mean_dmax": report["mean_dmax"],
+            "reference": bool(report.get("reference")),
             "svg": svg,
         })
 
