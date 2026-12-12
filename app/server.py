@@ -29,6 +29,9 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 SAFE_NAME = re.compile(r"[^\w.\- ()\[\]+@,]+", re.UNICODE)
 
 
+_CONTOUR_CACHE: dict[tuple, tuple] = {}
+
+
 class ApiError(Exception):
     def __init__(self, message: str, code: int = 400):
         super().__init__(message)
@@ -295,15 +298,29 @@ class Handler(SimpleHTTPRequestHandler):
 
     def api_contours(self):
         source = self._contour_source()
+        path = source["path"]
+        ref_path = source.get("ref") or ""
         try:
-            contours = real_contours.parse_contours(source["path"])
-            ref_v = None
-            if source.get("ref") and os.path.isfile(source["ref"]):
-                ref_v, _ = real_contours.load_reference(source["ref"])
-            report = real_contours.contour_report(contours, ref_v)
-            svg = real_contours.contour_svg(contours, ref_v)
-        except Exception as exc:
-            raise ApiError(f"Не удалось сравнить контуры: {exc}") from exc
+            key = (path, os.path.getmtime(path), os.path.getsize(path),
+                   ref_path, os.path.getmtime(ref_path) if ref_path and os.path.isfile(ref_path) else 0)
+        except OSError:
+            key = (path, ref_path)
+        cached = _CONTOUR_CACHE.get(key)
+        if cached is not None:
+            report, svg = cached
+        else:
+            try:
+                contours = real_contours.parse_contours(path)
+                ref_v = None
+                if ref_path and os.path.isfile(ref_path):
+                    ref_v, _ = real_contours.load_reference(ref_path)
+                report = real_contours.contour_report(contours, ref_v, samples=240, max_contours=120)
+                svg = real_contours.contour_svg(contours, ref_v, report=report)
+            except Exception as exc:
+                raise ApiError(f"Не удалось сравнить контуры: {exc}") from exc
+            if len(_CONTOUR_CACHE) > 8:
+                _CONTOUR_CACHE.clear()
+            _CONTOUR_CACHE[key] = (report, svg)
         self._json({
             "name": source.get("name") or "контуры",
             "angle_deg": float(report["angle"]),

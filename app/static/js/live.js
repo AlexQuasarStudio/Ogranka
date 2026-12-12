@@ -1,5 +1,6 @@
 /* Live preview. */
 function liveMethod() {
+  if ($("mCorner").checked) return "corner";
   if ($("mFft").checked) return "fft";
   if ($("mUni").checked) return "uni";
   return "none";

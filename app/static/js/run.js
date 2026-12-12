@@ -11,6 +11,7 @@ function params() {
   }
   const methods = [];
   if ($("mFft").checked) methods.push("fft");
+  if ($("mCorner").checked) methods.push("corner");
   if ($("mUni").checked) methods.push("uni");
   if ($("mNone").checked) methods.push("none");
   return {

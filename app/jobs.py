@@ -21,7 +21,7 @@ from sources import prepare_source, quality
 LOCK = threading.Lock()
 STATE: dict = {"job": None, "models": None}
 
-METHOD_NAMES = {"none": "без сглаживания", "fft": "Фурье+МНК", "uni": "соседи"}
+METHOD_NAMES = {"none": "без сглаживания", "fft": "Фурье+МНК", "corner": "Фурье+изломы", "uni": "соседи"}
 MAX_WORKERS = 4
 EMPTY_METRICS = {"mse": None, "rmse": None, "dmax": None, "mean": None, "p95": None, "volume_error": None}
 
@@ -300,6 +300,8 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         except Exception:
             ref_v = ref_f = None
     methods = [m for m in p.methods if m in METHOD_NAMES] or ["none"]
+    if "none" not in methods:
+        methods.insert(0, "none")
     results = []
     if ref_v is not None:
         results.append({

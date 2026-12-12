@@ -77,6 +77,38 @@ def smooth_contour(points2d: np.ndarray, method: str, harmonics: int = 32, windo
             np.convolve(np.r_[points2d[-k:, i], points2d[:, i], points2d[:k, i]], kernel, "valid")
             for i in range(2)
         ])
+    if method == "corner":
+        h = max(1, int(harmonics))
+        fft = smooth_contour(points2d, "fft", h, 5)
+        center = points2d.mean(axis=0)
+        d = points2d - center
+        theta = np.arctan2(d[:, 1], d[:, 0])
+        radius = np.hypot(d[:, 0], d[:, 1])
+        order = np.argsort(theta)
+        theta = theta[order]
+        radius = radius[order]
+        ext_theta = np.r_[theta[-1] - 2 * np.pi, theta, theta[0] + 2 * np.pi]
+        ext_radius = np.r_[radius[-1], radius, radius[0]]
+        fc = fft.mean(axis=0)
+        fd = fft - fc
+        ftheta = np.arctan2(fd[:, 1], fd[:, 0])
+        fradius = np.hypot(fd[:, 0], fd[:, 1])
+        fo = np.argsort(ftheta)
+        ftheta = ftheta[fo]
+        fradius = fradius[fo]
+        raw_radius = np.interp(ftheta, ext_theta, ext_radius)
+        first = np.gradient(raw_radius)
+        second = np.gradient(first)
+        scale = float(np.median(np.abs(second))) + 1e-12
+        weight = np.clip(np.abs(second) / (scale * 3.0) - 1.0, 0.0, 1.0)
+        weight = np.nan_to_num(weight, nan=0.0, posinf=0.0, neginf=0.0)
+        kernel = np.ones(5) / 5
+        weight = np.convolve(np.pad(weight, (2, 2), mode="wrap"), kernel, "valid")[:len(weight)]
+        blended = fradius + weight * (raw_radius - fradius)
+        return np.column_stack([
+            fc[0] + blended * np.cos(ftheta),
+            fc[1] + blended * np.sin(ftheta),
+        ])
     if method == "fft":
         h = max(1, int(harmonics))
         center = points2d.mean(axis=0)
@@ -233,14 +265,14 @@ def _polyline_distances(points, polygon) -> np.ndarray:
     if len(poly) < 2:
         return np.full(len(p), np.inf)
     closed = np.vstack([poly, poly[0]])
-    seg = closed[1:] - closed[:-1]
+    a = closed[:-1]
+    seg = closed[1:] - a
     den = np.einsum("ij,ij->i", seg, seg)
-    out = np.empty(len(p))
-    for i, point in enumerate(p):
-        t = np.clip(np.einsum("ij,ij->i", seg, point - closed[:-1]) / np.maximum(den, 1e-15), 0.0, 1.0)
-        closest = closed[:-1] + t[:, None] * seg
-        out[i] = float(np.min(np.linalg.norm(closest - point, axis=1)))
-    return out
+    diff = p[:, None, :] - a[None, :, :]
+    t = np.clip(np.einsum("nmd,md->nm", diff, seg) / np.maximum(den, 1e-15), 0.0, 1.0)
+    closest = a[None, :, :] + t[:, :, None] * seg[None, :, :]
+    return np.min(np.linalg.norm(p[:, None, :] - closest, axis=2), axis=1)
+
 
 
 def contour_deviation(points2d, ref_poly, samples: int = 720) -> dict:
@@ -256,10 +288,14 @@ def contour_deviation(points2d, ref_poly, samples: int = 720) -> dict:
     }
 
 
-def compare_contours(contours, ref_verts, samples: int = 720) -> dict:
+def compare_contours(contours, ref_verts, samples: int = 720, max_contours: int = 0) -> dict:
     """Pair every input contour with the reference silhouette at its angle."""
+    items = contours
+    if max_contours and len(items) > max_contours:
+        picks = np.linspace(0, len(items) - 1, int(max_contours)).astype(int)
+        items = [items[i] for i in picks]
     rows = []
-    for angle, points in contours:
+    for angle, points in items:
         ref = reference_silhouette(ref_verts, float(angle))
         metrics = contour_deviation(contour_2d(points, float(angle)), ref, samples)
         rows.append({
@@ -331,14 +367,18 @@ def bottom_cap(verts, faces, ratio: float = 0.006, rings: int = 6):
     return points[hull.vertices], remap[hull.simplices].tolist()
 
 
-def contour_report(contours, ref_verts=None):
+def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: int = 0):
     """Worst contour; with a reference, compare both contours to its silhouette."""
     if ref_verts is None:
+        items = contours
+        if max_contours and len(items) > max_contours:
+            picks = np.linspace(0, len(items) - 1, int(max_contours)).astype(int)
+            items = [items[i] for i in picks]
         rows = []
-        for angle, points in contours:
+        for angle, points in items:
             q = contour_2d(points, float(angle))
             fft = smooth_contour(q, "fft", 32, 5)
-            metrics = contour_deviation(fft, q)
+            metrics = contour_deviation(fft, q, samples)
             rows.append({
                 "angle": float(angle),
                 "angle_deg": float(np.degrees(angle)),
@@ -357,13 +397,13 @@ def contour_report(contours, ref_verts=None):
             "fft": worst,
             "reference": False,
         }
-    result = compare_contours(contours, ref_verts)
+    result = compare_contours(contours, ref_verts, samples, max_contours)
     worst = result["worst"]
     angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
     q = contour_2d(points, float(angle))
     ref = reference_silhouette(ref_verts, float(angle))
     fft = smooth_contour(q, "fft", 32, 5)
-    fft_metrics = contour_deviation(fft, ref)
+    fft_metrics = contour_deviation(fft, ref, samples)
     return {
         **result,
         "angle": float(angle),
@@ -411,13 +451,13 @@ def _svg_grid(box, bounds):
     return "".join(parts)
 
 
-def contour_svg(contours, ref_verts=None, width=1000, height=640):
+def contour_svg(contours, ref_verts=None, report=None, width=1000, height=640):
     """Self-contained SVG with a full overlay and an automatic zoom.
 
     Without a reference OBJ, the second curve is the FFT-smoothed contour and
     the highlighted segment is the largest change introduced by smoothing.
     """
-    report = contour_report(contours, ref_verts)
+    report = report or contour_report(contours, ref_verts)
     angle, points = min(contours, key=lambda item: abs(item[0] - report["angle"]))
     q = contour_2d(points, float(angle))
     fft = smooth_contour(q, "fft", 32, 5)
@@ -505,7 +545,7 @@ def contours_archive(source: dict) -> tuple[bytes, str]:
     ref_v = None
     if ref_path and Path(str(ref_path)).is_file():
         ref_v = load_reference(str(ref_path))[0]
-    report = contour_report(contours, ref_v)
+    report = contour_report(contours, ref_v, samples=360)
 
     raw = path.read_bytes()
     smoothed = []
@@ -517,12 +557,12 @@ def contours_archive(source: dict) -> tuple[bytes, str]:
         smoothed.append((float(angle), xyz))
         if ref_v is not None:
             ref = reference_silhouette(ref_v, float(angle))
-            raw_m = contour_deviation(q, ref)
-            fft_m = contour_deviation(fft, ref)
+            raw_m = contour_deviation(q, ref, 360)
+            fft_m = contour_deviation(fft, ref, 360)
             rows.append([np.degrees(angle), len(points), raw_m["dmax"], fft_m["dmax"],
                          raw_m["mean"], fft_m["mean"], raw_m["rmse"], fft_m["rmse"]])
         else:
-            m = contour_deviation(fft, q)
+            m = contour_deviation(fft, q, 360)
             rows.append([np.degrees(angle), len(points), m["dmax"], m["mean"], m["rmse"]])
 
     csv_buf = io.StringIO()
