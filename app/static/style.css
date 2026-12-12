@@ -859,3 +859,42 @@ body.shot-open { overflow: hidden; }
 @media (forced-colors: active) {
   .chip input:checked + span, .toggle input:checked + span, .tool-toggle.active { outline: 2px solid Highlight; }
 }
+
+/* 2D-сцена сравнения контуров во вьюпорте */
+#viewers.contour-hidden { display: none; }
+.contour-stage {
+  flex: 0 0 var(--viewer-h, 56%);
+  display: flex; flex-direction: column; min-height: 0; min-width: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden;
+}
+.contour-stage.hidden { display: none; }
+.contour-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 7px 9px; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.contour-head strong { font-size: 13px; margin-right: 4px; }
+.contour-head .ghost { min-height: 28px; padding: 3px 9px; }
+.contour-select { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.contour-select select { min-height: 28px; font-size: 12px; }
+.contour-chip { min-height: 28px; padding: 3px 8px; font-size: 12px; }
+.contour-head .help-close { margin-left: auto; }
+.contour-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+.contour-canvas {
+  position: relative; min-width: 0; min-height: 0; overflow: hidden;
+  background: #ffffff; cursor: grab; touch-action: none; user-select: none;
+}
+.contour-canvas.dragging { cursor: grabbing; }
+.contour-canvas > svg { position: absolute; left: 0; top: 0; width: 1000px; height: 640px; max-width: none; transform-origin: 0 0; }
+.contour-canvas > p { margin: 18px; color: var(--text-2); font-size: 13px; }
+.contour-summary { min-height: 0; overflow: auto; border-left: 1px solid var(--border); padding: 12px; }
+.contour-summary h3 { margin: 0 0 6px; font-size: 13px; }
+.contour-summary .muted { font-size: 11.5px; line-height: 1.45; }
+.contour-summary table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.contour-summary th, .contour-summary td { padding: 4px 3px; border-bottom: 1px solid var(--border); text-align: right; }
+.contour-summary th:first-child, .contour-summary td:first-child { text-align: left; }
+.contour-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+@media (max-width: 900px) {
+  .contour-body { grid-template-columns: 1fr; }
+  .contour-summary { border-left: 0; border-top: 1px solid var(--border); }
+}

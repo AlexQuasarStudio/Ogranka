@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import uuid
@@ -285,6 +286,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _contour_source(self) -> dict:
         body = self._json_body()
+        self._contour_body = body
         source = body.get("source")
         if not isinstance(source, dict):
             raise ApiError("не выбран источник контуров")
@@ -298,37 +300,55 @@ class Handler(SimpleHTTPRequestHandler):
 
     def api_contours(self):
         source = self._contour_source()
+        body = getattr(self, "_contour_body", {})
         path = source["path"]
         ref_path = source.get("ref") or ""
         try:
+            angle = float(body["angle"]) if body.get("angle") is not None else None
+        except (TypeError, ValueError):
+            angle = None
+        show_raw = body.get("show_raw", True) is not False
+        show_fft = body.get("show_fft", True) is not False
+        show_ref = body.get("show_ref", True) is not False
+        try:
             key = (path, os.path.getmtime(path), os.path.getsize(path),
-                   ref_path, os.path.getmtime(ref_path) if ref_path and os.path.isfile(ref_path) else 0)
+                   ref_path, os.path.getmtime(ref_path) if ref_path and os.path.isfile(ref_path) else 0,
+                   angle, show_raw, show_fft, show_ref)
         except OSError:
-            key = (path, ref_path)
+            key = (path, ref_path, angle, show_raw, show_fft, show_ref)
         cached = _CONTOUR_CACHE.get(key)
         if cached is not None:
-            report, svg = cached
+            report, svg, selected = cached
         else:
             try:
                 contours = real_contours.parse_contours(path)
                 ref_v = None
                 if ref_path and os.path.isfile(ref_path):
                     ref_v, _ = real_contours.load_reference(ref_path)
-                report = real_contours.contour_report(contours, ref_v, samples=240, max_contours=120)
-                svg = real_contours.contour_svg(contours, ref_v, report=report)
+                report = real_contours.contour_report(contours, ref_v, samples=240)
+                chosen = report["angle"] if angle is None else min(
+                    contours, key=lambda item: abs(float(item[0]) - math.radians(angle)))[0]
+                svg = real_contours.contour_svg(
+                    contours, ref_v, report=report, angle=chosen,
+                    show_raw=show_raw, show_fft=show_fft, show_ref=show_ref,
+                )
+                selected = float(chosen)
             except Exception as exc:
                 raise ApiError(f"Не удалось сравнить контуры: {exc}") from exc
             if len(_CONTOUR_CACHE) > 8:
                 _CONTOUR_CACHE.clear()
-            _CONTOUR_CACHE[key] = (report, svg)
+            _CONTOUR_CACHE[key] = (report, svg, selected)
         self._json({
             "name": source.get("name") or "контуры",
-            "angle_deg": float(report["angle"]),
+            "angle_deg": float(math.degrees(report["angle"])),
+            "selected_angle_deg": float(math.degrees(selected)),
             "points": int(report["points"]),
             "worst": report["worst"],
             "fft": report["fft"],
             "mean_dmax": report["mean_dmax"],
             "reference": bool(report.get("reference")),
+            "angles": [{"angle_deg": float(row["angle_deg"]), "points": int(row["points"])}
+                       for row in report.get("rows", [])],
             "svg": svg,
         })
 

@@ -245,6 +245,25 @@
     </div>
 
     <div id="viewers" class="viewer-grid"></div>
+    <section id="contourStage" class="contour-stage hidden" aria-label="Сравнение контуров">
+      <div class="contour-head">
+        <button id="contourBack" class="ghost" type="button" title="Вернуться к 3D">← 3D</button>
+        <strong>Сравнение контуров</strong>
+        <label class="contour-select">сечение
+          <select id="contourAngle" aria-label="Сечение"></select>
+        </label>
+        <label class="chip contour-chip"><input type="checkbox" id="contourRaw" checked><span>исходный</span></label>
+        <label class="chip contour-chip"><input type="checkbox" id="contourFft" checked><span>Фурье</span></label>
+        <label class="chip contour-chip"><input type="checkbox" id="contourRef" checked><span>эталон</span></label>
+        <button id="contourFit" type="button" title="Вписать в окно">Вписать</button>
+        <button id="contourZipStage" type="button" title="Скачать контуры и сравнение в ZIP">ZIP</button>
+        <button id="contourClose" class="help-close" type="button" title="Закрыть" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="contour-body">
+        <div id="contourCanvas" class="contour-canvas"><p>Загрузка сравнения…</p></div>
+        <aside id="contourSummary" class="contour-summary"></aside>
+      </div>
+    </section>
 
     <div id="hsplit" class="split-h" role="separator" aria-orientation="horizontal" title="Потяните, чтобы изменить высоту вьюпортов"></div>
     <div id="workspaceBottom" class="workspace-bottom">
@@ -365,23 +384,6 @@
         <output id="fullLiveSimplifyVal">100%</output>
       </div>
       <div id="fullLiveHint" class="full-live-note">применяется к активному окну</div>
-    </div>
-  </div>
-</div>
-
-<div id="contourModal" class="modal hidden">
-  <div class="modal-card contour-card" role="dialog" aria-modal="true" aria-labelledby="contourTitle">
-    <div class="modal-head">
-      <h2 id="contourTitle">Сравнение контуров</h2>
-      <button id="contourClose" class="help-close" type="button" title="Закрыть" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
-    </div>
-    <div class="modal-body">
-      <div id="contourSvg" class="contour-svg"><p>Загрузка сравнения…</p></div>
-      <div id="contourSummary" class="contour-summary"></div>
-      <div class="contour-actions">
-        <button id="contourZipModalBtn" type="button">Скачать ZIP с контурами</button>
-        <span id="contourZipState" class="muted"></span>
-      </div>
     </div>
   </div>
 </div>
