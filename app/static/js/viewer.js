@@ -557,6 +557,10 @@ class Viewer {
       const p = this.parts;
       const span = Number(p.table) - Number(p.culet);
       const near = Math.abs(span) * 0.012;
+      const gLo = p.girdle_low != null ? Number(p.girdle_low) : Number(p.girdle);
+      const gHi = p.girdle_high != null ? Number(p.girdle_high) : Number(p.girdle);
+      const gMid = Number(p.girdle);
+      const pad = Math.max(near * 0.25, Math.abs(span) * 0.002);
       const colors = {
         culet: new THREE.Color(0xe05a57),
         pavilion: new THREE.Color(0x5ba85a),
@@ -564,15 +568,20 @@ class Viewer {
         crown: new THREE.Color(0x4f9bd9),
         table: new THREE.Color(0xf2c94c),
       };
-      const zone = (z) => {
-        if (z <= Number(p.culet) + near) return "culet";
-        if (z >= Number(p.table) - near) return "table";
-        if (Math.abs(z - Number(p.girdle)) <= near) return "girdle";
-        return z < Number(p.girdle) ? "pavilion" : "crown";
+      // Label from the face height interval, not a single centroid: this keeps
+      // the same answer whether a girdle band is one polygon or N triangles.
+      const zone = (z0, z1) => {
+        if (z1 <= Number(p.culet) + near) return "culet";
+        if (z0 >= Number(p.table) - near) return "table";
+        if (z0 >= gLo - pad && z1 <= gHi + pad) return "girdle";
+        const mid = (z0 + z1) * 0.5;
+        if (mid >= gLo - pad && mid <= gHi + pad) return "girdle";
+        return mid < gMid ? "pavilion" : "crown";
       };
       const arr = new Float32Array(this.faceCentroids.length * 3);
-      this.faceCentroids.forEach((c, i) => {
-        const col = colors[zone(c[2])];
+      faces.forEach((f, i) => {
+        const pts = f.map((j) => v[j][2]);
+        const col = colors[zone(Math.min(...pts), Math.max(...pts))];
         arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b;
       });
       this.facePart = arr;

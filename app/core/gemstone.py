@@ -50,7 +50,7 @@ def profile(verts, faces, bins: int = 80):
     return np.asarray(rows, float)
 
 
-def detect_parts(verts, faces, bins: int = 80):
+def detect_parts(verts, faces, bins: int = 160):
     """Return culet/girdle/table planes and crown/pavilion ranges."""
     prof = profile(verts, faces, bins)
     if prof is None:
@@ -59,12 +59,23 @@ def detect_parts(verts, faces, bins: int = 80):
     area = prof[:, 1]
     width = np.maximum(prof[:, 2], prof[:, 3])
     i = int(np.argmax(area))
-    girdle = float(z[i])
+    # The girdle is a band, not one sample: take the whole plateau of the
+    # maximal cross-section and use its centre.  This keeps the plane stable
+    # when the height grid or the mesh triangulation changes.
+    threshold = float(area[i]) * 0.99
+    lo = hi = i
+    while lo > 0 and area[lo - 1] >= threshold:
+        lo -= 1
+    while hi + 1 < len(area) and area[hi + 1] >= threshold:
+        hi += 1
+    girdle = float((z[lo] + z[hi]) * 0.5)
     vv = np.asarray(verts, float)
     z0, z1 = float(vv[:, 2].min()), float(vv[:, 2].max())
     return {
         "culet": z0,
         "girdle": girdle,
+        "girdle_low": float(z[lo]),
+        "girdle_high": float(z[hi]),
         "table": z1,
         "height": z1 - z0,
         "girdle_width": float(width[i]),
@@ -75,28 +86,45 @@ def detect_parts(verts, faces, bins: int = 80):
     }
 
 
-def classify_z(value, parts):
+def classify_face(zmin, zmax, parts):
+    """Label a face from its full height interval.
+
+    Using the interval instead of the centroid makes the result independent of
+    how a polygon was split into triangles: every triangle of a girdle band
+    has the same interval and is labelled ``girdle``.
+    """
     if parts is None:
         return "body"
-    z = float(value)
+    lo_z, hi_z = sorted((float(zmin), float(zmax)))
     span = max(parts["height"], 1e-12)
     near = span * 0.012
-    if z <= parts["culet"] + near:
+    if hi_z <= parts["culet"] + near:
         return "culet"
-    if z >= parts["table"] - near:
+    if lo_z >= parts["table"] - near:
         return "table"
-    if abs(z - parts["girdle"]) <= near:
+    g_lo = float(parts.get("girdle_low", parts["girdle"]))
+    g_hi = float(parts.get("girdle_high", parts["girdle"]))
+    pad = max(near * 0.25, span * 0.002)
+    if lo_z >= g_lo - pad and hi_z <= g_hi + pad:
         return "girdle"
-    return "pavilion" if z < parts["girdle"] else "crown"
+    mid = (lo_z + hi_z) * 0.5
+    if g_lo - pad <= mid <= g_hi + pad:
+        return "girdle"
+    return "pavilion" if mid < parts["girdle"] else "crown"
+
+
+def classify_z(value, parts):
+    return classify_face(value, value, parts)
 
 
 def label_faces(verts, faces, parts):
-    """One anatomical label per face, by its centroid height."""
+    """One anatomical label per face, from the face's height interval."""
     v = np.asarray(verts, float)
     labels = []
     for face in faces:
         pts = v[list(face)]
-        labels.append(classify_z(float(pts[:, 2].mean()), parts))
+        z = pts[:, 2]
+        labels.append(classify_face(float(z.min()), float(z.max()), parts))
     return labels
 
 
@@ -153,10 +181,12 @@ def facet_summary(verts, faces, parts=None, angle_deg: float = 12.0):
     labels, count, boundaries = cluster_facets(verts, faces, angle_deg)
     zones = {}
     if parts is not None:
+        v = np.asarray(verts, float)
         for face, label in zip(faces, labels):
             if label < 0:
                 continue
-            zone = classify_z(float(np.asarray(verts, float)[list(face)][:, 2].mean()), parts)
+            z = v[list(face)][:, 2]
+            zone = classify_face(float(z.min()), float(z.max()), parts)
             zones[zone] = zones.get(zone, 0) + 1
     return {
         "facets": int(count),

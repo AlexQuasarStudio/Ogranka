@@ -109,7 +109,7 @@ def smooth_contour(points2d: np.ndarray, method: str, harmonics: int = 32, windo
             fc[0] + blended * np.cos(ftheta),
             fc[1] + blended * np.sin(ftheta),
         ])
-    if method == "fft":
+    if method in ("fft", "huber"):
         h = max(1, int(harmonics))
         center = points2d.mean(axis=0)
         d = points2d - center
@@ -123,6 +123,15 @@ def smooth_contour(points2d: np.ndarray, method: str, harmonics: int = 32, windo
             cols.extend([np.cos(k * angle), np.sin(k * angle)])
         design = np.column_stack(cols)
         coef, *_ = np.linalg.lstsq(design, radius, rcond=None)
+        if method == "huber":
+            for _ in range(3):
+                residual = radius - design @ coef
+                scale = 1.4826 * np.median(np.abs(residual - np.median(residual)))
+                if scale <= 1e-12:
+                    scale = float(np.std(residual)) + 1e-12
+                weights = np.minimum(1.0, 1.5 * scale / np.maximum(np.abs(residual), 1e-12))
+                sw = np.sqrt(weights)
+                coef, *_ = np.linalg.lstsq(design * sw[:, None], radius * sw, rcond=None)
         smooth_r = design @ coef
         return np.column_stack([
             center[0] + smooth_r * np.cos(angle),
@@ -332,13 +341,14 @@ def _nearest_on_polyline(point, polygon):
     return q[i], float(d[i])
 
 
-def bottom_cap(verts, faces, ratio: float = 0.006):
-    """Close the lowest flat layer with a flat culet facet.
+def bottom_cap(verts, faces, ratio: float = 0.012, taper: float = 0.9):
+    """Close the lowest layer with a flat culet facet, slightly tapered.
 
-    Scanner contours stop at the support plane while the reference body has a
-    small flat culet below it.  Extruding the lowest polygon by a small
-    fraction of the height is a geometric prior; it is not fitted to the
-    reference.
+    Scanner contours stop at the support plane while the reference body
+    continues a little lower.  The lowest polygon is shifted down by a small
+    fraction of the body height and pulled towards its centre; the taper keeps
+    the vertical rim from becoming wider than the reference culet.  This is a
+    common geometric prior, not a fit to one reference.
     """
     v = np.asarray(verts, float)
     if len(v) < 4 or ratio <= 0:
@@ -350,8 +360,14 @@ def bottom_cap(verts, faces, ratio: float = 0.006):
     bottom = v[np.abs(v[:, 2] - zmin) <= max(1e-7, span * 1e-7)]
     if len(bottom) < 3:
         return v, faces
+    taper = min(1.0, max(0.1, float(taper)))
+    centre = bottom[:, :2].mean(axis=0)
     z = zmin - span * float(ratio)
-    extra = np.column_stack([bottom[:, 0], bottom[:, 1], np.full(len(bottom), z)])
+    extra = np.column_stack([
+        centre[0] + (bottom[:, 0] - centre[0]) * taper,
+        centre[1] + (bottom[:, 1] - centre[1]) * taper,
+        np.full(len(bottom), z),
+    ])
     points = np.vstack([v, extra])
     hull = ConvexHull(points)
     remap = np.full(len(points), -1, dtype=np.int64)

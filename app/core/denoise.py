@@ -10,6 +10,7 @@ __all__ = [
     "fourier_denoise",
     "fourier_design",
     "fourier_denoise_matrix",
+    "huber_denoise_matrix",
     "moving_average",
     "moving_average_bank",
     "uniform_denoise_adaptive",
@@ -51,6 +52,31 @@ def fourier_design(alphas, m=12):
 def fourier_denoise_matrix(R, A, pinv):
     """Fit every row of ``R`` at once: ``R → A (A⁺ R)``."""
     return (np.asarray(R) @ pinv.T) @ A.T
+
+
+def huber_denoise_matrix(R, A, pinv, k: float = 1.5, iters: int = 3):
+    """Robust Fourier fit of every row of ``R`` with Huber weights.
+
+    A few outlying support values (a spike on one contour) can pull the L2
+    solution and round a real facet.  Iteratively reweighted least squares
+    limits the influence of residuals above ``k`` robust standard deviations.
+    """
+    R = np.asarray(R, float)
+    A = np.asarray(A, float)
+    coef = R @ np.asarray(pinv, float).T
+    for _ in range(max(1, int(iters))):
+        residual = R - coef @ A.T
+        centre = np.median(residual, axis=1, keepdims=True)
+        mad = np.median(np.abs(residual - centre), axis=1, keepdims=True)
+        scale = 1.4826 * mad
+        fallback = np.std(residual, axis=1, keepdims=True) + 1e-12
+        scale = np.where(scale > 1e-12, scale, fallback)
+        weights = np.minimum(1.0, (float(k) * scale) / np.maximum(np.abs(residual), 1e-12))
+        for i in range(len(R)):
+            sw = np.sqrt(weights[i])
+            c, *_ = np.linalg.lstsq(A * sw[:, None], R[i] * sw, rcond=None)
+            coef[i] = c
+    return coef @ A.T
 
 
 def moving_average(rs, k):

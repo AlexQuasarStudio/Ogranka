@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from core.gemstone import classify_z, cluster_facets, detect_parts, label_faces
+from core.gemstone import classify_face, classify_z, cluster_facets, detect_parts, label_faces
 
 
 class GemstonePartsTest(unittest.TestCase):
@@ -34,4 +34,37 @@ class FacetClusteringTest(unittest.TestCase):
         labels, count, boundaries = cluster_facets(verts, faces, 5.0)
         self.assertEqual(count, 6)
         self.assertEqual(len(labels), len(faces))
+        self.assertGreater(boundaries, 0)
+
+
+class GirdleBandTest(unittest.TestCase):
+    def fake_parts(self):
+        return {
+            "culet": 0.0, "table": 3.0, "height": 3.0,
+            "girdle": 2.0, "girdle_low": 1.95, "girdle_high": 2.05,
+        }
+
+    def test_face_interval_labeling(self):
+        p = self.fake_parts()
+        self.assertEqual(classify_face(1.96, 2.04, p), "girdle")
+        self.assertEqual(classify_face(1.95, 2.05, p), "girdle")
+        self.assertEqual(classify_face(0.0, 0.0, p), "culet")
+        self.assertEqual(classify_face(3.0, 3.0, p), "table")
+        self.assertEqual(classify_face(2.30, 3.0, p), "crown")
+        self.assertEqual(classify_face(0.0, 1.5, p), "pavilion")
+        # A single triangle of a band split from a quad keeps the same label.
+        self.assertEqual(classify_face(2.04, 2.05, p), "girdle")
+
+    def test_demo_diamond_girdle_is_band_centre(self):
+        from sources import demo_body
+        from core import pipeline
+        v = pipeline.normalize_mesh(demo_body("diamond"), flip=False)
+        v, f = pipeline.hull(v)
+        p = detect_parts(v, f)
+        self.assertAlmostEqual(p["girdle"], 2.0, delta=0.01)
+        self.assertLess(p["girdle_low"], 2.0)
+        self.assertGreater(p["girdle_high"], 2.0)
+        labels = label_faces(v, f, p)
+        self.assertEqual(labels.count("girdle"), 20)
+        _, _, boundaries = cluster_facets(v, f)
         self.assertGreater(boundaries, 0)

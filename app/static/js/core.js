@@ -257,7 +257,7 @@ function hasMesh(r) { return !!(r && (r.has_mesh ?? r.mesh)); }
 
 function isSmoothedResult(r) {
   const label = String(r && r.label || "");
-  return label.includes("Фурье") || label.includes("изломы") || label.includes("соседи");
+  return label.includes("Фурье") || label.includes("Хубер") || label.includes("изломы") || label.includes("соседи");
 }
 
 function escapeHtml(value) {
@@ -277,8 +277,9 @@ function orderedResults(results) {
     let method = 6;
     if (label.includes("без сглаживания")) method = 0;
     else if (label.includes("изломы")) method = 2;
-    else if (label.includes("Фурье")) method = 3;
-    else if (label.includes("соседи")) method = 4;
+    else if (label.includes("Хубер")) method = 3;
+    else if (label.includes("Фурье")) method = 4;
+    else if (label.includes("соседи")) method = 5;
     if (label.includes("контуры")) method += 1;
     if (label.includes("мин. многогранник")) method += 1;
     return method;

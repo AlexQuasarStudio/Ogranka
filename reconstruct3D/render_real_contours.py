@@ -15,7 +15,7 @@ from mpl_toolkits.mplot3d.art3d import Line3DCollection, Poly3DCollection
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 from core import pipeline  # noqa: E402
-from core.real_contours import load_reference, parse_contours, visual_hull  # noqa: E402
+from core.real_contours import bottom_cap, load_reference, parse_contours, visual_hull  # noqa: E402
 
 DATA = ROOT / "reconstruct3D" / "real_data"
 OUT = ROOT / "Отчет"
@@ -184,6 +184,7 @@ def main():
     refs = []
     recon = {m: [] for m, _ in METHODS}
     recon_min = {m: [] for m, _ in METHODS}
+    recon_cap = []
     mins = []
     for name, folder, title in MODELS:
         rv, rf = load_reference(DATA / f"{name}.obj")
@@ -192,12 +193,17 @@ def main():
         for method, _ in METHODS:
             v, f, _used = visual_hull(contours, method, 32, 5, 80, max_points=800)
             recon[method].append((v, f))
+            if method == "fft":
+                recon_cap.append(bottom_cap(v, f))
             mp = pipeline.minimal_polyhedron(v, angle_tol_deg=1.0, loss_target=0.001, hull=(v, f))
             min_mesh = pipeline.polygons_to_mesh(mp["polygons"])
             recon_min[method].append(min_mesh)
             if method == "fft":
                 mins.append(min_mesh)
     figure(refs, OUT / "fig_real_data.png", "report", titles=[m[2] for m in MODELS])
+    figure(recon_cap, OUT / "fig_real_cap.png", "report_edges", cols=3, size=(11.0, 4.4),
+           titles=[f"{m[2]}: Фурье + коллет-фасет" for m in MODELS])
+    figure(recon_cap, IMG / "deck_real_cap.png", "deck_edges", cols=3, size=(10.5, 3.9))
     figure(refs, IMG / "deck_real_refs.png", "deck", cols=3, size=(10.5, 3.9))
     for method, label in METHODS:
         figure(recon[method], OUT / f"fig_real_{method}.png", "report",
