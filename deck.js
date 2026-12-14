@@ -608,8 +608,8 @@ async function main() {
   s21.background = { color: P.bg };
   K.addHeader(s21, "Реальные данные: результаты", "Визуальный конус и три варианта сглаживания");
   const cols = [1.7, 3.3, 4.9], rows = [1.35, 3.15, 4.95];
-  const rowLabels = ["без сглаживания", "Фурье + МНК", "соседи"];
-  const rowKeys = ["none", "fft", "uni"];
+  const rowLabels = ["без сглаживания", "Фурье + изломы", "соседи"];
+  const rowKeys = ["none", "corner", "uni"];
   for (let r = 0; r < 3; r += 1) {
     s21.addText(rowLabels[r], { x: 0.5, y: rows[r] + 0.55, w: 1.1, h: 0.4, fontFace: FONT, fontSize: 9.5, color: P.ink, align: "right", valign: "top" });
     for (let c = 0; c < 3; c += 1) {
@@ -619,21 +619,21 @@ async function main() {
   K.card(s21, 6.9, 1.35, 5.85, 5.75, CARD);
   s21.addText("Что показали метрики", { x: 7.25, y: 1.6, w: 5.15, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(s21, [
-    "Фурье уменьшает δV в 1.7–2.8 раза",
-    "По локальной точности базовая линия не хуже",
-    "Режим «изломы» сохраняет грани, но среднее/RMSE хуже",
+    "Коллет-фасет убирает главный источник dmax",
+    "Без сглаживания — лучшая средняя точность",
+    "Изломы — лучший сглаженный режим по dmax",
   ], { x: 7.25, y: 2.15, w: 5.15, h: 1.0, marginLeft: 0.25, fontSize: 11.5 });
   const metricRows = [
-    [head("образец"), head("δV база"), head("δV Фурье"), head("RMSE Фурье")],
-    [cell("1"), cell("0.94 %"), cell("0.55 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.024")],
-    [cell("2"), cell("1.66 %"), cell("0.65 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.015")],
-    [cell("3"), cell("1.66 %"), cell("0.60 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.013")],
+    [head("образец"), head("δV без"), head("δV изломы"), head("RMSE без"), head("RMSE изломы")],
+    [cell("1"), cell("0.14 %"), cell("0.25 %"), cell("0.0075", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0093")],
+    [cell("2"), cell("0.52 %"), cell("0.16 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0084", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0093")],
+    [cell("3"), cell("0.70 %"), cell("0.33 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0077", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0083")],
   ];
   table(s21, metricRows, {
-    x: 7.2, y: 3.55, w: 5.25, colW: [1.1, 1.3, 1.3, 1.55], fontSize: 10.5,
+    x: 7.2, y: 3.55, w: 5.25, colW: [1.1, 1.0, 1.05, 1.0, 1.1], fontSize: 9.5,
     fontFace: FONT, color: P.ink, border: { pt: 0.5, color: P.line }, valign: "middle",
   });
-  s21.addText("«Соседи»: δV 1.2–1.8 %, устойчивого выигрыша нет.", {
+  s21.addText("«Соседи»: δV 0.42–1.29 %, устойчивого выигрыша нет.", {
     x: 7.25, y: 5.35, w: 5.1, h: 0.4, fontFace: FONT, fontSize: 11, color: P.muted, valign: "top",
   });
   s21.addText("Худший контур: dmax 0.0325 (образец 2, 70.65°).", {
@@ -648,7 +648,7 @@ async function main() {
   // 23 — Минимальные многогранники
   const sMin = pptx.addSlide();
   sMin.background = { color: P.bg };
-  K.addHeader(sMin, "Минимальные многогранники", "Автоматическое упрощение после Фурье + МНК");
+  K.addHeader(sMin, "Минимальные многогранники", "Автоматическое упрощение после Фурье + изломы");
   for (let i = 0; i < 3; i += 1) {
     const x = 0.55 + i * 2.18;
     sMin.addImage(H.imageSizingContain(path.join(IMG, `deck_min_${i + 1}.png`), x, 1.35, 2.0, 2.0));
@@ -660,15 +660,15 @@ async function main() {
   K.card(sMin, 7.15, 1.35, 5.6, 2.15, CARD);
   sMin.addText("Что изменилось", { x: 7.5, y: 1.6, w: 4.9, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(sMin, [
-    "В 8–12 раз меньше треугольников",
-    "351–555 вершин, 682–1007 граней",
-    "δV растёт до 1.24–2.40 %",
+    "В 7–9 раз меньше треугольников",
+    "328–508 вершин, 645–968 граней",
+    "δV растёт до 1.77–2.03 %",
   ], { x: 7.5, y: 2.1, w: 4.9, h: 1.2, marginLeft: 0.25, fontSize: 11.5 });
   const minRows = [
     [head("образец"), head("оболочка V/F"), head("минимум V/F"), head("δV"), head("RMSE")],
-    [cell("1"), cell("4276 / 8548"), cell("555 / 1007"), cell("2.40 %"), cell("0.0411")],
-    [cell("2"), cell("3746 / 7488"), cell("432 / 834"), cell("1.27 %"), cell("0.0156")],
-    [cell("3"), cell("4041 / 8078"), cell("351 / 682"), cell("1.24 %"), cell("0.0137")],
+    [cell("1"), cell("3841 / 7678"), cell("508 / 968"), cell("2.01 %"), cell("0.0325")],
+    [cell("2"), cell("3677 / 7350"), cell("435 / 822"), cell("1.77 %"), cell("0.0213")],
+    [cell("3"), cell("3913 / 7822"), cell("328 / 645"), cell("2.03 %"), cell("0.0180")],
   ];
   table(sMin, minRows, {
     x: 0.6, y: 3.85, w: 12.15, colW: [1.3, 3.2, 3.0, 2.1, 2.55], fontSize: 10.5,
@@ -706,7 +706,7 @@ async function main() {
   bullets(sApp, [
     "Демо-тела, OBJ, TXT и папки с моделями",
     "Шум r8, r80 и свои уровни — сразу несколько",
-    "Фурье+МНК и «соседи», максимумы и полуплоскости",
+    "Фурье+изломы, Фурье+МНК и «соседи», максимумы и полуплоскости",
     "Минимальный многогранник: допуск площади и угол слияния вручную",
     "Окна 2–6, общая камера, выделение граней и вершин",
     "Оценка качества, пакетная таблица, экспорт OBJ/PNG/CSV",
@@ -727,7 +727,7 @@ async function main() {
     "МНК точнее по MSE и возвращает правильное число вершин",
     "Соседи проще и иногда лучше по максимальному отклонению, но оставляют ложные вершины",
     "Число гармоник должно быть не меньше числа вершин сечения",
-    "На реальных контурах Фурье уменьшает δV в 1.7–2.8 раза",
+    "На реальных контурах изломы лучше Фурье по dmax и RMSE",
     "Без сглаживания — сильная базовая линия для локальной точности",
   ], { x: 0.95, y: 2.25, w: 5.3, h: 3.5, marginLeft: 0.3, fontSize: 12 });
   K.card(s22, 6.9, 1.5, 5.8, 4.3, CARD);
