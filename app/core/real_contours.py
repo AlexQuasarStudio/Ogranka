@@ -98,38 +98,6 @@ def smooth_contour(points2d: np.ndarray, method: str, harmonics: int = 32, windo
             np.convolve(np.r_[points2d[-k:, i], points2d[:, i], points2d[:k, i]], kernel, "valid")
             for i in range(2)
         ])
-    if method == "corner":
-        h = max(1, int(harmonics))
-        fft = smooth_contour(points2d, "fft", h, 5)
-        center = points2d.mean(axis=0)
-        d = points2d - center
-        theta = np.arctan2(d[:, 1], d[:, 0])
-        radius = np.hypot(d[:, 0], d[:, 1])
-        order = np.argsort(theta)
-        theta = theta[order]
-        radius = radius[order]
-        ext_theta = np.r_[theta[-1] - 2 * np.pi, theta, theta[0] + 2 * np.pi]
-        ext_radius = np.r_[radius[-1], radius, radius[0]]
-        fc = fft.mean(axis=0)
-        fd = fft - fc
-        ftheta = np.arctan2(fd[:, 1], fd[:, 0])
-        fradius = np.hypot(fd[:, 0], fd[:, 1])
-        fo = np.argsort(ftheta)
-        ftheta = ftheta[fo]
-        fradius = fradius[fo]
-        raw_radius = np.interp(ftheta, ext_theta, ext_radius)
-        first = np.gradient(raw_radius)
-        second = np.gradient(first)
-        scale = float(np.median(np.abs(second))) + 1e-12
-        weight = np.clip(np.abs(second) / (scale * 3.0) - 1.0, 0.0, 1.0)
-        weight = np.nan_to_num(weight, nan=0.0, posinf=0.0, neginf=0.0)
-        kernel = np.ones(5) / 5
-        weight = np.convolve(np.pad(weight, (2, 2), mode="wrap"), kernel, "valid")[:len(weight)]
-        blended = fradius + weight * (raw_radius - fradius)
-        return np.column_stack([
-            fc[0] + blended * np.cos(ftheta),
-            fc[1] + blended * np.sin(ftheta),
-        ])
     if method == "fft":
         h = max(1, int(harmonics))
         center = points2d.mean(axis=0)

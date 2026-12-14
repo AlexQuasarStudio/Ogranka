@@ -21,7 +21,7 @@ from sources import prepare_source, quality
 LOCK = threading.Lock()
 STATE: dict = {"job": None, "models": None}
 
-METHOD_NAMES = {"none": "без сглаживания", "support": "опорная функция", "fft": "Фурье+МНК", "corner": "Фурье+изломы", "uni": "соседи"}
+METHOD_NAMES = {"none": "без сглаживания", "support": "опорная функция", "fft": "Фурье+МНК", "uni": "соседи"}
 MAX_WORKERS = 4
 EMPTY_METRICS = {"mse": None, "rmse": None, "dmax": None, "mean": None, "p95": None, "volume_error": None}
 

@@ -12,7 +12,6 @@ function params() {
   const methods = [];
   if (!sourcesAreDemo() && $("mSupport").checked) methods.push("support");
   if ($("mFft").checked) methods.push("fft");
-  if (!sourcesAreDemo() && $("mCorner").checked) methods.push("corner");
   if ($("mUni").checked) methods.push("uni");
   if ($("mNone").checked) methods.push("none");
   return {
@@ -136,7 +135,7 @@ async function setFiles(fileList, folder) {
   App.uploading = false;
   App.sources = sources;
   App.liveSource = sources[0];
-  if (typeof updateCornerAvailability === "function") updateCornerAvailability();
+  if (typeof updateSupportAvailability === "function") updateSupportAvailability();
   $("fileName").textContent = (folder ? "папка: " : "файлы: ") + sources.length;
   $("harm").value = 32;
   document.querySelectorAll(".demo").forEach((x) => x.classList.remove("active"));
@@ -152,7 +151,7 @@ function setFolderSources(sources) {
   App.uploading = false;
   App.sources = sources;
   App.liveSource = sources[0];
-  if (typeof updateCornerAvailability === "function") updateCornerAvailability();
+  if (typeof updateSupportAvailability === "function") updateSupportAvailability();
   const contours = sources.length && sources[0].kind === "contours";
   $("fileName").textContent = contours ? `контуры: ${sources.length}` : `папка: ${sources.length}`;
   $("harm").value = 32;
