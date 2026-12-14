@@ -199,14 +199,15 @@ def main():
             recon[method].append(capped)
             if method == "support":
                 recon_cap.append(capped)
-            mp = pipeline.minimal_polyhedron(v, angle_tol_deg=1.0, loss_target=0.001, hull=(v, f))
+            cv, cf = capped
+            mp = pipeline.minimal_polyhedron(cv, angle_tol_deg=1.0, loss_target=0.001, hull=(cv, cf))
             min_mesh = pipeline.polygons_to_mesh(mp["polygons"])
             recon_min[method].append(min_mesh)
             if method == "support":
                 mins.append(min_mesh)
     figure(refs, OUT / "fig_real_data.png", "report", titles=[m[2] for m in MODELS])
     figure(recon_cap, OUT / "fig_real_cap.png", "report_edges", cols=3, size=(11.0, 4.4),
-           titles=[f"{m[2]}: Фурье + изломы, коллет-фасет" for m in MODELS])
+           titles=[f"{m[2]}: опорная функция, коллет-фасет" for m in MODELS])
     figure(recon_cap, IMG / "deck_real_cap.png", "deck_edges", cols=3, size=(10.5, 3.9))
     figure(refs, IMG / "deck_real_refs.png", "deck", cols=3, size=(10.5, 3.9))
     for method, label in METHODS:
