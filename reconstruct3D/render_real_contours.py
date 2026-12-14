@@ -15,7 +15,7 @@ from mpl_toolkits.mplot3d.art3d import Line3DCollection, Poly3DCollection
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 from core import pipeline  # noqa: E402
-from core.real_contours import bottom_cap, load_reference, parse_contours, visual_hull  # noqa: E402
+from core.real_contours import bottom_cap, load_reference, parse_contours, support_hull, visual_hull  # noqa: E402
 
 DATA = ROOT / "reconstruct3D" / "real_data"
 OUT = ROOT / "Отчет"
@@ -36,7 +36,7 @@ def model_folder(name):
     if matches:
         return matches[0]
     return direct
-METHODS = [("none", "без сглаживания"), ("corner", "Фурье + изломы"), ("uni", "соседи")]
+METHODS = [("none", "без сглаживания"), ("support", "опорная функция")]
 
 STYLES = {
     "report": dict(bg="white", face="#D9D9D9", edge="#111111", lw=0.30, feature="#333333", feature_lw=0.0, feature_angle=6.0, label="#111111"),
@@ -191,15 +191,18 @@ def main():
         refs.append((rv, rf))
         contours = parse_contours(model_folder(folder) / "shadow" / "AllMergedContours")
         for method, _ in METHODS:
-            v, f, _used = visual_hull(contours, method, 32, 5, 80, max_points=800)
+            if method == "support":
+                v, f, _used = support_hull(contours, 32, 80)
+            else:
+                v, f, _used = visual_hull(contours, method, 32, 5, 80, max_points=800)
             capped = bottom_cap(v, f)
             recon[method].append(capped)
-            if method == "corner":
+            if method == "support":
                 recon_cap.append(capped)
             mp = pipeline.minimal_polyhedron(v, angle_tol_deg=1.0, loss_target=0.001, hull=(v, f))
             min_mesh = pipeline.polygons_to_mesh(mp["polygons"])
             recon_min[method].append(min_mesh)
-            if method == "corner":
+            if method == "support":
                 mins.append(min_mesh)
     figure(refs, OUT / "fig_real_data.png", "report", titles=[m[2] for m in MODELS])
     figure(recon_cap, OUT / "fig_real_cap.png", "report_edges", cols=3, size=(11.0, 4.4),
@@ -222,8 +225,8 @@ def main():
         min_titles.extend([f"{m[2]}: {label} (мин.)" for m in MODELS])
     figure(refs + mins, OUT / "fig_real_all.png", "report_edges", cols=3, size=(12.0, 7.6),
            titles=["Образец 1: эталон", "Образец 2: эталон", "Образец 3: эталон",
-                   "Образец 1: Фурье + изломы (мин.)", "Образец 2: Фурье + изломы (мин.)",
-                   "Образец 3: Фурье + изломы (мин.)"])
+                   "Образец 1: опорная функция (мин.)", "Образец 2: опорная функция (мин.)",
+                   "Образец 3: опорная функция (мин.)"])
     figure(mins, OUT / "fig_real_min.png", "report_edges", cols=3, size=(11.5, 4.2),
            titles=[f"{m[2]}: мин. многогранник" for m in MODELS])
     figure(mins, IMG / "deck_real_min.png", "deck_edges", cols=3, size=(10.5, 3.9))

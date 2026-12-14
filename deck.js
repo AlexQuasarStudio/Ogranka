@@ -606,41 +606,41 @@ async function main() {
   // 22 — Реальные данные: результаты
   const s21 = pptx.addSlide();
   s21.background = { color: P.bg };
-  K.addHeader(s21, "Реальные данные: результаты", "Визуальный конус и три варианта сглаживания");
-  const cols = [1.7, 3.3, 4.9], rows = [1.35, 3.15, 4.95];
-  const rowLabels = ["без сглаживания", "Фурье + изломы", "соседи"];
-  const rowKeys = ["none", "corner", "uni"];
-  for (let r = 0; r < 3; r += 1) {
-    s21.addText(rowLabels[r], { x: 0.5, y: rows[r] + 0.55, w: 1.1, h: 0.4, fontFace: FONT, fontSize: 9.5, color: P.ink, align: "right", valign: "top" });
+  K.addHeader(s21, "Реальные данные: результаты", "Без сглаживания и исходная постановка через r(α,z)");
+  const cols = [1.6, 3.2, 4.8], rows = [1.35, 3.45];
+  const rowLabels = ["без сглаживания", "опорная функция"];
+  const rowKeys = ["none", "support"];
+  for (let r = 0; r < 2; r += 1) {
+    s21.addText(rowLabels[r], { x: 0.45, y: rows[r] + 0.7, w: 1.15, h: 0.4, fontFace: FONT, fontSize: 9.5, color: P.ink, align: "right", valign: "top" });
     for (let c = 0; c < 3; c += 1) {
-      s21.addImage(H.imageSizingContain(path.join(IMG, `deck_${rowKeys[r]}_${c + 1}.png`), cols[c], rows[r], 1.55, 1.55));
+      s21.addImage(H.imageSizingContain(path.join(IMG, `deck_${rowKeys[r]}_${c + 1}.png`), cols[c], rows[r], 1.95, 1.95));
     }
   }
   K.card(s21, 6.9, 1.35, 5.85, 5.75, CARD);
   s21.addText("Что показали метрики", { x: 7.25, y: 1.6, w: 5.15, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(s21, [
-    "Коллет-фасет убирает главный источник dmax",
+    "Плавный коллет-фасет убирает главный источник dmax",
     "Без сглаживания — лучшая средняя точность",
-    "Изломы — лучший сглаженный режим по dmax",
+    "Опорная функция — меньший δV на всех трёх, dmax на 3-м",
   ], { x: 7.25, y: 2.15, w: 5.15, h: 1.0, marginLeft: 0.25, fontSize: 11.5 });
   const metricRows = [
-    [head("образец"), head("δV без"), head("δV изломы"), head("RMSE без"), head("RMSE изломы")],
-    [cell("1"), cell("0.14 %"), cell("0.25 %"), cell("0.0075", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0093")],
-    [cell("2"), cell("0.52 %"), cell("0.16 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0084", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0093")],
-    [cell("3"), cell("0.70 %"), cell("0.33 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0077", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0083")],
+    [head("образец"), head("δV без"), head("δV r(α,z)"), head("RMSE без"), head("RMSE r(α,z)")],
+    [cell("1"), cell("0.13 %"), cell("0.03 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0078", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0084")],
+    [cell("2"), cell("0.51 %"), cell("0.29 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0085", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0089")],
+    [cell("3"), cell("0.70 %"), cell("0.52 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0076", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0077")],
   ];
   table(s21, metricRows, {
     x: 7.2, y: 3.55, w: 5.25, colW: [1.1, 1.0, 1.05, 1.0, 1.1], fontSize: 9.5,
     fontFace: FONT, color: P.ink, border: { pt: 0.5, color: P.line }, valign: "middle",
   });
-  s21.addText("«Соседи»: δV 0.42–1.29 %, устойчивого выигрыша нет.", {
-    x: 7.25, y: 5.35, w: 5.1, h: 0.4, fontFace: FONT, fontSize: 11, color: P.muted, valign: "top",
+  s21.addText("dmax: 0.0339 / 0.0302 / 0.0268 (без), 0.0379 / 0.0324 / 0.0260 (опорная). Вершин: 4976–5416 и 4368–7504.", {
+    x: 7.25, y: 5.35, w: 5.1, h: 0.7, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
   });
   s21.addText("Худший контур: dmax 0.0325 (образец 2, 70.65°).", {
-    x: 7.25, y: 5.75, w: 5.1, h: 0.4, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
+    x: 7.25, y: 5.98, w: 5.1, h: 0.35, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
   });
   s21.addText("80 слоёв · 1200 точек на поверхность · точное расстояние до треугольника эталона", {
-    x: 7.2, y: 6.2, w: 5.25, h: 0.55, fontFace: FONT, fontSize: 10.5, color: P.muted, align: "center", valign: "top",
+    x: 7.2, y: 6.38, w: 5.25, h: 0.45, fontFace: FONT, fontSize: 10.5, color: P.muted, align: "center", valign: "top",
   });
   K.addFooter(s21, 22);
   finish(s21);
@@ -648,7 +648,7 @@ async function main() {
   // 23 — Минимальные многогранники
   const sMin = pptx.addSlide();
   sMin.background = { color: P.bg };
-  K.addHeader(sMin, "Минимальные многогранники", "Автоматическое упрощение после Фурье + изломы");
+  K.addHeader(sMin, "Минимальные многогранники", "Автоматическое упрощение после опорной функции");
   for (let i = 0; i < 3; i += 1) {
     const x = 0.55 + i * 2.18;
     sMin.addImage(H.imageSizingContain(path.join(IMG, `deck_min_${i + 1}.png`), x, 1.35, 2.0, 2.0));
@@ -661,14 +661,14 @@ async function main() {
   sMin.addText("Что изменилось", { x: 7.5, y: 1.6, w: 4.9, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(sMin, [
     "В 7–9 раз меньше треугольников",
-    "328–508 вершин, 645–968 граней",
-    "δV растёт до 1.77–2.03 %",
+    "592–1149 вершин, 1111–2148 граней",
+    "δV растёт до 0.99–3.54 %",
   ], { x: 7.5, y: 2.1, w: 4.9, h: 1.2, marginLeft: 0.25, fontSize: 11.5 });
   const minRows = [
     [head("образец"), head("оболочка V/F"), head("минимум V/F"), head("δV"), head("RMSE")],
-    [cell("1"), cell("3841 / 7678"), cell("508 / 968"), cell("2.01 %"), cell("0.0325")],
-    [cell("2"), cell("3677 / 7350"), cell("435 / 822"), cell("1.77 %"), cell("0.0213")],
-    [cell("3"), cell("3913 / 7822"), cell("328 / 645"), cell("2.03 %"), cell("0.0180")],
+    [cell("1"), cell("4368 / 8732"), cell("592 / 1111"), cell("0.99 %"), cell("0.0149")],
+    [cell("2"), cell("7189 / 14 374"), cell("1149 / 2148"), cell("1.14 %"), cell("0.0120")],
+    [cell("3"), cell("7504 / 15 004"), cell("898 / 1723"), cell("3.54 %"), cell("0.0262")],
   ];
   table(sMin, minRows, {
     x: 0.6, y: 3.85, w: 12.15, colW: [1.3, 3.2, 3.0, 2.1, 2.55], fontSize: 10.5,

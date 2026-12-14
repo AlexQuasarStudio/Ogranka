@@ -257,7 +257,7 @@ function hasMesh(r) { return !!(r && (r.has_mesh ?? r.mesh)); }
 
 function isSmoothedResult(r) {
   const label = String(r && r.label || "");
-  return label.includes("Фурье") || label.includes("изломы") || label.includes("соседи");
+  return label.includes("Фурье") || label.includes("изломы") || label.includes("соседи") || label.includes("опорная");
 }
 
 function escapeHtml(value) {
@@ -276,6 +276,7 @@ function orderedResults(results) {
     const label = String(r.label || "");
     let method = 6;
     if (label.includes("без сглаживания")) method = 0;
+    else if (label.includes("опорная")) method = 1;
     else if (label.includes("изломы")) method = 2;
     else if (label.includes("Фурье")) method = 3;
     else if (label.includes("соседи")) method = 4;
@@ -319,12 +320,16 @@ function sourcesAreDemo() {
 function updateCornerAvailability() {
   const demo = sourcesAreDemo();
   const chip = $("mCornerChip");
+  const supportChip = $("mSupportChip");
   const wasHidden = !!chip && chip.hidden;
   if (chip) chip.hidden = demo;
+  if (supportChip) supportChip.hidden = demo;
   if (demo && $("mCorner")?.checked) $("mCorner").checked = false;
+  if (demo && $("mSupport")?.checked) $("mSupport").checked = false;
   if (!demo && wasHidden && $("mCorner") && !$("mCorner").checked) {
     $("mCorner").checked = true;
   }
+  if (!demo && supportChip && !$("mSupport")?.checked) $("mSupport").checked = true;
 }
 
 document.addEventListener("DOMContentLoaded", () => {

@@ -21,7 +21,7 @@ from sources import prepare_source, quality
 LOCK = threading.Lock()
 STATE: dict = {"job": None, "models": None}
 
-METHOD_NAMES = {"none": "без сглаживания", "fft": "Фурье+МНК", "corner": "Фурье+изломы", "uni": "соседи"}
+METHOD_NAMES = {"none": "без сглаживания", "support": "опорная функция", "fft": "Фурье+МНК", "corner": "Фурье+изломы", "uni": "соседи"}
 MAX_WORKERS = 4
 EMPTY_METRICS = {"mse": None, "rmse": None, "dmax": None, "mean": None, "p95": None, "volume_error": None}
 
@@ -320,11 +320,16 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         report(f"контуры · {METHOD_NAMES[method]}", 0.08 + 0.82 * vi / max(1, len(methods)))
         started = time.time()
         try:
-            raw_verts, raw_faces, used = real_contours.visual_hull(
-                contours, method,
-                harmonics=max(1, p.harmonics), window=max(1, p.window),
-                layers=max(80, p.layers), max_points=800,
-            )
+            if method == "support":
+                raw_verts, raw_faces, used = real_contours.support_hull(
+                    contours, harmonics=max(1, p.harmonics), layers=max(80, p.layers),
+                )
+            else:
+                raw_verts, raw_faces, used = real_contours.visual_hull(
+                    contours, method,
+                    harmonics=max(1, p.harmonics), window=max(1, p.window),
+                    layers=max(80, p.layers), max_points=800,
+                )
             verts, faces = real_contours.bottom_cap(raw_verts, raw_faces)
             parts = gemstone.detect_parts(verts, faces)
             facets = gemstone.facet_summary(verts, faces, parts)

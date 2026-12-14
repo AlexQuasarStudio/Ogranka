@@ -68,6 +68,23 @@ class VisualHullTest(unittest.TestCase):
         self.assertAlmostEqual(float(verts[:, 2].max()), 2.0, places=2)
 
 
+class SupportHullTest(unittest.TestCase):
+    def test_square_prism_support_hull(self):
+        contours = []
+        for angle in np.linspace(0, np.pi, 90, endpoint=False):
+            width = abs(np.sin(angle)) + abs(np.cos(angle))
+            points = []
+            for z in (0.0, 2.0):
+                for u in (-width, width):
+                    points.append([u * np.sin(angle), u * np.cos(angle), z])
+            contours.append((float(angle), np.asarray(points, float)))
+        verts, faces, used = real_contours.support_hull(contours, harmonics=16, layers=12)
+        self.assertGreater(used, 8)
+        self.assertGreater(len(faces), 8)
+        self.assertAlmostEqual(float(verts[:, 2].min()), 0.0, places=2)
+        self.assertAlmostEqual(float(verts[:, 2].max()), 2.0, places=2)
+
+
 class ContourPairTest(unittest.TestCase):
     def test_reference_silhouette_and_identical_contour(self):
         cube = np.array(

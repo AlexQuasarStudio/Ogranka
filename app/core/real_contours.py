@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from qhull_compat import ConvexHull
 
+from .denoise import fourier_design, fourier_denoise_matrix
 from .geometry import parse_obj
 
 
@@ -252,6 +253,61 @@ def visual_hull(contours, method: str = "none", harmonics: int = 32, window: int
 
 
 
+def support_hull(contours, harmonics: int = 32, layers: int = 80):
+    """Reconstruct a convex body from the support function r(alpha, z)."""
+    from qhull_compat import ConvexHull
+
+    prepared = []
+    z_min, z_max = np.inf, -np.inf
+    for angle, points in contours:
+        q = contour_2d(points, float(angle))
+        prepared.append((float(angle), q))
+        z_min = min(z_min, float(q[:, 1].min()))
+        z_max = max(z_max, float(q[:, 1].max()))
+    if not np.isfinite(z_min) or z_max <= z_min:
+        raise ValueError("контуры вырождены по высоте")
+    zs = np.linspace(z_min + 1e-3, z_max - 1e-3, max(8, int(layers)))
+    alphas = np.asarray([a for a, _ in prepared], float)
+    hi = np.full((len(prepared), len(zs)), np.nan)
+    lo = np.full_like(hi, np.nan)
+    for i, (angle, q) in enumerate(prepared):
+        for j, z in enumerate(zs):
+            bounds = _strips_at(q, float(z))
+            if bounds is not None:
+                lo[i, j], hi[i, j] = bounds
+    for rows in (hi, lo):
+        for i in range(len(prepared)):
+            good = np.isfinite(rows[i])
+            if good.sum() >= 2:
+                rows[i, ~good] = np.interp(zs[~good], zs[good], rows[i, good])
+    keep = np.all(np.isfinite(hi), axis=0) & np.all(np.isfinite(lo), axis=0)
+    if not keep.any():
+        raise ValueError("не удалось получить опорную функцию")
+    design, pinv = fourier_design(alphas, max(1, int(harmonics)))
+    hi = fourier_denoise_matrix(hi[:, keep].T, design, pinv).T
+    lo = fourier_denoise_matrix(lo[:, keep].T, design, pinv).T
+    cloud = []
+    used = 0
+    for j, z in enumerate(zs[keep]):
+        hs = []
+        for i, angle in enumerate(alphas):
+            direction = np.array([np.sin(angle), np.cos(angle)])
+            hs.append(np.r_[direction, -hi[i, j]])
+            hs.append(np.r_[-direction, lo[i, j]])
+        polygon = _polygon(np.asarray(hs, float))
+        if polygon is None or len(polygon) < 3:
+            continue
+        used += 1
+        cloud.extend((float(x), float(y), float(z)) for x, y in polygon)
+    if len(cloud) < 4:
+        raise ValueError("опорная функция не построена")
+    points = np.asarray(cloud, float)
+    hull = ConvexHull(points)
+    remap = np.full(len(points), -1, dtype=np.int64)
+    remap[hull.vertices] = np.arange(len(hull.vertices))
+    return points[hull.vertices], remap[hull.simplices].tolist(), used
+
+
 def resample_contour(points2d, count: int = 720) -> np.ndarray:
     """Resample a closed polygon uniformly by arc length."""
     p = np.asarray(points2d, float)
@@ -352,15 +408,8 @@ def _nearest_on_polyline(point, polygon):
     return q[i], float(d[i])
 
 
-def bottom_cap(verts, faces, ratio: float = 0.012, taper: float = 0.9):
-    """Close the lowest layer with a flat culet facet, slightly tapered.
-
-    Scanner contours stop at the support plane while the reference body
-    continues a little lower.  The lowest polygon is shifted down by a small
-    fraction of the body height and pulled towards its centre; the taper keeps
-    the vertical rim from becoming wider than the reference culet.  This is a
-    common geometric prior, not a fit to one reference.
-    """
+def bottom_cap(verts, faces, ratio: float = 0.012, taper: float = 0.85, rings: int = 3):
+    """Close the lowest layer with a smooth, convex culet."""
     v = np.asarray(verts, float)
     if len(v) < 4 or ratio <= 0:
         return v, faces
@@ -371,15 +420,20 @@ def bottom_cap(verts, faces, ratio: float = 0.012, taper: float = 0.9):
     bottom = v[np.abs(v[:, 2] - zmin) <= max(1e-7, span * 1e-7)]
     if len(bottom) < 3:
         return v, faces
-    taper = min(1.0, max(0.1, float(taper)))
+    taper = min(1.0, max(0.05, float(taper)))
+    rings = max(1, int(rings))
     centre = bottom[:, :2].mean(axis=0)
-    z = zmin - span * float(ratio)
-    extra = np.column_stack([
-        centre[0] + (bottom[:, 0] - centre[0]) * taper,
-        centre[1] + (bottom[:, 1] - centre[1]) * taper,
-        np.full(len(bottom), z),
-    ])
-    points = np.vstack([v, extra])
+    extra = []
+    for k in range(1, rings + 1):
+        t = k / rings
+        radius = np.sqrt(max(0.0, 1.0 - (1.0 - taper * taper) * t * t))
+        z = zmin - span * float(ratio) * t
+        extra.append(np.column_stack([
+            centre[0] + (bottom[:, 0] - centre[0]) * radius,
+            centre[1] + (bottom[:, 1] - centre[1]) * radius,
+            np.full(len(bottom), z),
+        ]))
+    points = np.vstack([v] + extra)
     hull = ConvexHull(points)
     remap = np.full(len(points), -1, dtype=np.int64)
     remap[hull.vertices] = np.arange(len(hull.vertices))
