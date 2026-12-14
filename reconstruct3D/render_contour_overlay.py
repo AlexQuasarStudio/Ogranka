@@ -65,7 +65,7 @@ def main():
         angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
         raw = contour_2d(points, angle)
         model = lower_contour_bottom(raw, floor)
-        fft = smooth_contour(model, "fft", 32, 5)
+        fft = smooth_contour(model, "corner", 32, 5)
         ref = reference_silhouette(ref_v, angle)
         a = resample_contour(raw, 720)
         b = resample_contour(ref, 720)
@@ -86,7 +86,7 @@ def main():
         for col, ax in enumerate(axes[row]):
             ax.set_facecolor(bg)
             h_ref, = ax.plot(closed(ref)[:, 0], closed(ref)[:, 1], color=ref_color, lw=1.4, zorder=3, label="эталонный OBJ")
-            h_fft, = ax.plot(closed(fft)[:, 0], closed(fft)[:, 1], color=fft_color, lw=1.7, zorder=4, label="мой контур (Фурье)")
+            h_fft, = ax.plot(closed(fft)[:, 0], closed(fft)[:, 1], color=fft_color, lw=1.7, zorder=4, label="мой контур (изломы)")
             h_raw, = ax.plot(
                 closed(raw)[:, 0], closed(raw)[:, 1], color=raw_color, lw=1.8,
                 linestyle=(0, (2.0, 4.2)), marker="o", markersize=2.2,
@@ -100,7 +100,7 @@ def main():
                 spine.set_color(fg)
             if col == 0:
                 ax.set_title(
-                    f"Образец {row + 1}: α={np.degrees(angle):.2f}°, dmax: шум {dmax:.4f} / Фурье {fft_dmax:.4f}",
+                    f"Образец {row + 1}: α={np.degrees(angle):.2f}°, dmax: шум {dmax:.4f} / изломы {fft_dmax:.4f}",
                     fontsize=10.5, loc="left",
                 )
                 ax.set_xlabel(r"$u=x\sin\alpha+y\cos\alpha$", fontsize=9, color=fg)

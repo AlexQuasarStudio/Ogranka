@@ -129,7 +129,7 @@ def smooth_contour(points2d: np.ndarray, method: str, harmonics: int = 32, windo
             fc[0] + blended * np.cos(ftheta),
             fc[1] + blended * np.sin(ftheta),
         ])
-    if method in ("fft", "huber"):
+    if method == "fft":
         h = max(1, int(harmonics))
         center = points2d.mean(axis=0)
         d = points2d - center
@@ -143,15 +143,6 @@ def smooth_contour(points2d: np.ndarray, method: str, harmonics: int = 32, windo
             cols.extend([np.cos(k * angle), np.sin(k * angle)])
         design = np.column_stack(cols)
         coef, *_ = np.linalg.lstsq(design, radius, rcond=None)
-        if method == "huber":
-            for _ in range(3):
-                residual = radius - design @ coef
-                scale = 1.4826 * np.median(np.abs(residual - np.median(residual)))
-                if scale <= 1e-12:
-                    scale = float(np.std(residual)) + 1e-12
-                weights = np.minimum(1.0, 1.5 * scale / np.maximum(np.abs(residual), 1e-12))
-                sw = np.sqrt(weights)
-                coef, *_ = np.linalg.lstsq(design * sw[:, None], radius * sw, rcond=None)
         smooth_r = design @ coef
         return np.column_stack([
             center[0] + smooth_r * np.cos(angle),

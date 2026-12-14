@@ -15,7 +15,6 @@ from .denoise import (
     envelope_points_array,
     fourier_denoise_matrix,
     fourier_design,
-    huber_denoise_matrix,
     maxima_points_array,
     uniform_denoise_adaptive_matrix,
 )
@@ -117,10 +116,8 @@ class ModelSections:
 
     def smooth(self, rows, method: str, harmonics: int = 32, window: int = 5):
         """Smooth noisy rows with ``fft`` (Fourier + LSQ), ``uni`` or ``none``."""
-        if method in ("fft", "huber"):
+        if method == "fft":
             design, pinv = self.design(harmonics)
-            if method == "huber":
-                return huber_denoise_matrix(rows, design, pinv)
             return fourier_denoise_matrix(rows, design, pinv)
         if method == "uni":
             return uniform_denoise_adaptive_matrix(rows, self.r_true, int(window), UNI_K_MAX)

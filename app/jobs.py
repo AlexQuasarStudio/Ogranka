@@ -21,7 +21,7 @@ from sources import prepare_source, quality
 LOCK = threading.Lock()
 STATE: dict = {"job": None, "models": None}
 
-METHOD_NAMES = {"none": "без сглаживания", "fft": "Фурье+МНК", "huber": "Фурье+Хубер", "corner": "Фурье+изломы", "uni": "соседи"}
+METHOD_NAMES = {"none": "без сглаживания", "fft": "Фурье+МНК", "corner": "Фурье+изломы", "uni": "соседи"}
 MAX_WORKERS = 4
 EMPTY_METRICS = {"mse": None, "rmse": None, "dmax": None, "mean": None, "p95": None, "volume_error": None}
 
@@ -167,8 +167,8 @@ def _run_variant(mi, vi, rv, method, sections: ModelSections, p: RunParams, repo
     started = time.time()
     rows, contours = sections.noisy(rv)
     report(vi, 0.12, "шум по рёбрам" if p.noise_model == "edges" else "шум", label)
-    if method in ("fft", "huber"):
-        report(vi, 0.20, "ряд Фурье и МНК" if method == "fft" else "робастный ряд Фурье", label)
+    if method == "fft":
+        report(vi, 0.20, "ряд Фурье и МНК", label)
     elif method == "uni":
         report(vi, 0.20, "адаптивные соседи", label)
     smoothed = sections.smooth(rows, method, p.harmonics, p.window)
@@ -462,7 +462,7 @@ def _run_model(mi, n_models, source, p: RunParams) -> tuple[str, list]:
             total=total,
         )
 
-    if p.methods and any(m in ("fft", "huber") for m in p.methods):
+    if p.methods and "fft" in p.methods:
         sections.design(p.harmonics)  # готовим псевдообратную матрицу до потоков
     workers = max(1, min(MAX_WORKERS, len(variants)))
     with ThreadPoolExecutor(max_workers=workers) as pool:

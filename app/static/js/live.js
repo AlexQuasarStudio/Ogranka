@@ -1,7 +1,6 @@
 /* Live preview. */
 function liveMethod() {
   if (!sourcesAreDemo() && $("mCorner").checked) return "corner";
-  if ($("mHuber").checked) return "huber";
   if ($("mFft").checked) return "fft";
   if ($("mUni").checked) return "uni";
   return "none";

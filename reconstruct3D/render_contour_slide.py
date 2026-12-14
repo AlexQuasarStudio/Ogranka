@@ -57,7 +57,7 @@ def main():
     angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
     raw = contour_2d(points, angle)
     q = lower_contour_bottom(raw, floor)
-    fft = smooth_contour(q, "fft", 32, 5)
+    fft = smooth_contour(q, "corner", 32, 5)
     ref = reference_silhouette(ref_v, angle)
     a = resample_contour(raw, 720)
     b = resample_contour(ref, 720)
@@ -74,7 +74,7 @@ def main():
     fig = plt.figure(figsize=(8.2, 6.0), facecolor=BG)
     ax = fig.add_axes([0.09, 0.11, 0.88, 0.79], facecolor=BG)
     ax.plot(closed(ref)[:, 0], closed(ref)[:, 1], color="#FF8A80", lw=1.7, zorder=3, label="эталонный OBJ")
-    ax.plot(closed(fft)[:, 0], closed(fft)[:, 1], color="#4FE0A0", lw=1.8, zorder=4, label="мой контур (Фурье)")
+    ax.plot(closed(fft)[:, 0], closed(fft)[:, 1], color="#4FE0A0", lw=1.8, zorder=4, label="мой контур (изломы)")
     ax.plot(
         closed(raw)[:, 0], closed(raw)[:, 1], color="#FFD54F", lw=1.9,
         linestyle=(0, (2.0, 4.2)), marker="o", markersize=2.4, markevery=20,
@@ -89,7 +89,7 @@ def main():
     ax.set_xlabel(r"$u=x\sin\alpha+y\cos\alpha$", fontsize=10, color=FG)
     ax.set_ylabel(r"$z$", fontsize=10, color=FG)
     ax.set_title(
-        f"α={np.degrees(angle):.2f}°, dmax: шум {dmax:.4f} / Фурье {fft_dmax:.4f}",
+        f"α={np.degrees(angle):.2f}°, dmax: шум {dmax:.4f} / изломы {fft_dmax:.4f}",
         fontsize=12, color=FG, loc="left", pad=10,
     )
     leg = ax.legend(loc="upper left", fontsize=8.5, frameon=False)

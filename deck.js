@@ -683,17 +683,17 @@ async function main() {
   // 24 — Контуры: шум → Фурье → эталон
   const sContours = pptx.addSlide();
   sContours.background = { color: P.bg };
-  K.addHeader(sContours, "Худшее сечение: образец 2", "Шум → Фурье → эталон; все значения — в таблице 7");
+  K.addHeader(sContours, "Худшее сечение: образец 2", "Шум → изломы → эталон; все значения — в таблице 7");
   sContours.addImage(H.imageSizingContain(path.join(IMG, `deck_real_contours_overlay.png`), 0.55, 1.25, 8.25, 6.0));
   K.card(sContours, 9.05, 1.25, 3.7, 6.0, CARD);
   sContours.addText("Три кривые", { x: 9.35, y: 1.5, w: 3.1, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(sContours, [
     "жёлтый пунктир — исходный шумный контур",
-    "зелёный — контур Фурье + МНК",
+    "зелёный — контур Фурье + изломы",
     "красный — эталонный силуэт OBJ",
     "красный отрезок — максимальное отклонение",
   ], { x: 9.35, y: 2.05, w: 3.1, h: 2.4, marginLeft: 0.25, fontSize: 10.5 });
-  sContours.addText("Низ опущен только у контура Фурье: dmax 0.0287 / 0.0276 / 0.0298 против 0.0296 / 0.0325 / 0.0302 у исходного. Локально Фурье точнее; в среднем по всем углам исходный контур пока лучше.", {
+  sContours.addText("Низ опущен только у зелёного контура. На худших сечениях изломы дают dmax 0.0267 / 0.0271 / 0.0297 против 0.0296 / 0.0325 / 0.0302 у исходного. Средний dmax по всем углам: 0.0248 / 0.0303 / 0.0256 у изломов, 0.0240 / 0.0235 / 0.0242 у шума.", {
     x: 9.35, y: 4.75, w: 3.1, h: 1.8, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
   });
   K.addFooter(sContours, 24);

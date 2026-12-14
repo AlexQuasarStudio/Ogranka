@@ -10,7 +10,6 @@ function params() {
     });
   }
   const methods = [];
-  if ($("mHuber").checked) methods.push("huber");
   if ($("mFft").checked) methods.push("fft");
   if (!sourcesAreDemo() && $("mCorner").checked) methods.push("corner");
   if ($("mUni").checked) methods.push("uni");

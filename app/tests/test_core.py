@@ -73,16 +73,6 @@ class DenoiseTest(unittest.TestCase):
             float(np.mean((out - self.true) ** 2)), float(np.mean((self.noisy - self.true) ** 2))
         )
 
-    def test_huber_ignores_single_outlier(self):
-        design, pinv = denoise.fourier_design(self.alphas, 16)
-        row = self.true.copy()
-        row[100] += 0.6
-        fft = denoise.fourier_denoise_matrix(row[None, :], design, pinv)[0]
-        huber = denoise.huber_denoise_matrix(row[None, :], design, pinv)[0]
-        self.assertGreater(abs(fft[100] - self.true[100]), 0.01)
-        self.assertLess(abs(huber[100] - self.true[100]), 1e-6)
-        self.assertLess(float(np.mean(np.abs(huber - self.true))), float(np.mean(np.abs(fft - self.true))))
-
     def test_uniform_adaptive_matrix_rows(self):
         R = np.vstack([self.noisy, self.noisy[::-1]])
         T = np.vstack([self.true, self.true[::-1]])
