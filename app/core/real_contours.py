@@ -52,6 +52,26 @@ def contour_2d(points: np.ndarray, angle: float) -> np.ndarray:
     return np.column_stack([u, points[:, 2]])
 
 
+def lower_contour_bottom(points2d: np.ndarray, target_z: float, tol: float = 1e-4) -> np.ndarray:
+    """Lower the flat bottom edge of a 2D contour to ``target_z``.
+
+    Scanner views end at the support plane and leave the bottom above the
+    reference.  Only points already on the lowest horizontal edge are moved;
+    the side edges are stretched, so the contour stays closed and convex.
+    """
+    q = np.asarray(points2d, float).copy()
+    if len(q) < 3:
+        return q
+    zmin = float(q[:, 1].min())
+    span = float(q[:, 1].max() - zmin)
+    target = min(float(target_z), zmin)
+    if span <= 0 or target >= zmin:
+        return q
+    mask = q[:, 1] <= zmin + max(1e-9, float(tol) * span)
+    q[mask, 1] = target
+    return q
+
+
 def to_3d(points2d: np.ndarray, angle: float) -> np.ndarray:
     return np.column_stack([
         points2d[:, 0] * np.sin(angle),
@@ -376,7 +396,7 @@ def bottom_cap(verts, faces, ratio: float = 0.012, taper: float = 0.9):
 
 
 
-def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: int = 0):
+def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: int = 0, floor_z=None):
     """Worst contour; with a reference, compare both contours to its silhouette."""
     if ref_verts is None:
         items = contours
@@ -386,7 +406,8 @@ def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: i
         rows = []
         for angle, points in items:
             q = contour_2d(points, float(angle))
-            fft = smooth_contour(q, "fft", 32, 5)
+            model = lower_contour_bottom(q, float(floor_z)) if floor_z is not None else q
+            fft = smooth_contour(model, "fft", 32, 5)
             metrics = contour_deviation(fft, q, samples)
             rows.append({
                 "angle": float(angle),
@@ -410,8 +431,9 @@ def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: i
     worst = result["worst"]
     angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
     q = contour_2d(points, float(angle))
+    model = lower_contour_bottom(q, float(floor_z)) if floor_z is not None else q
     ref = reference_silhouette(ref_verts, float(angle))
-    fft = smooth_contour(q, "fft", 32, 5)
+    fft = smooth_contour(model, "fft", 32, 5)
     fft_metrics = contour_deviation(fft, ref, samples)
     return {
         **result,
@@ -462,14 +484,15 @@ def _svg_grid(box, bounds):
 
 def contour_svg(contours, ref_verts=None, report=None, angle=None,
                 show_raw: bool = True, show_fft: bool = True, show_ref: bool = True,
-                width=1000, height=640):
+                width=1000, height=640, floor_z=None):
     """Self-contained SVG with a full overlay and an automatic zoom."""
-    report = report or contour_report(contours, ref_verts)
+    report = report or contour_report(contours, ref_verts, floor_z=floor_z)
     if angle is None:
         angle = report["angle"]
     angle, points = min(contours, key=lambda item: abs(item[0] - float(angle)))
     q = contour_2d(points, float(angle))
-    fft = smooth_contour(q, "fft", 32, 5)
+    model = lower_contour_bottom(q, float(floor_z)) if floor_z is not None else q
+    fft = smooth_contour(model, "fft", 32, 5)
     ref = reference_silhouette(ref_verts, float(angle)) if ref_verts is not None else None
     ref_draw = ref if (ref is not None and show_ref) else None
     target = ref_draw if ref_draw is not None else (fft if show_fft else q)

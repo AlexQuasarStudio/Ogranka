@@ -93,6 +93,32 @@ class ContourPairTest(unittest.TestCase):
         self.assertGreater(result["worst"]["dmax"], 0.0)
 
 
+class ContourFloorTest(unittest.TestCase):
+    def test_bottom_is_lowered_without_moving_top(self):
+        q = np.array([[-1.0, 0.0], [1.0, 0.0], [1.0, 2.0], [-1.0, 2.0]])
+        out = real_contours.lower_contour_bottom(q, -0.5)
+        self.assertAlmostEqual(float(out[:, 1].min()), -0.5)
+        self.assertAlmostEqual(float(out[:, 1].max()), 2.0)
+        self.assertEqual(int(np.sum(out[:, 1] < 0.0)), 2)
+        # The target cannot raise a contour whose bottom is already lower.
+        raised = real_contours.lower_contour_bottom(q, 0.5)
+        self.assertAlmostEqual(float(raised[:, 1].min()), 0.0)
+
+    def test_report_lowers_only_fourier_contour(self):
+        cube = np.array(
+            [[x, y, z] for z in (0.0, 2.0) for x in (-1.0, 1.0) for y in (-1.0, 1.0)],
+            float,
+        )
+        contour = np.array(
+            [[0.0, -1.0, 0.2], [0.0, 1.0, 0.2], [0.0, 1.0, 2.0], [0.0, -1.0, 2.0]]
+        )
+        plain = real_contours.contour_report([(0.0, contour)], cube)
+        floored = real_contours.contour_report([(0.0, contour)], cube, floor_z=0.0)
+        self.assertAlmostEqual(plain["worst"]["dmax"], floored["worst"]["dmax"], places=9)
+        self.assertLess(floored["fft"]["dmax"], plain["fft"]["dmax"])
+        self.assertAlmostEqual(floored["fft"]["dmax"], 0.0, places=6)
+
+
 class ContourExportTest(unittest.TestCase):
     def test_report_and_svg_are_built(self):
         cube = np.array(

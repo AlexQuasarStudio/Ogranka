@@ -325,12 +325,16 @@ class Handler(SimpleHTTPRequestHandler):
                 ref_v = None
                 if ref_path and os.path.isfile(ref_path):
                     ref_v, _ = real_contours.load_reference(ref_path)
-                report = real_contours.contour_report(contours, ref_v, samples=240)
+                floor = float(ref_v[:, 2].min()) if ref_v is not None else None
+                report = real_contours.contour_report(
+                    contours, ref_v, samples=240, floor_z=floor
+                )
                 chosen = report["angle"] if angle is None else min(
                     contours, key=lambda item: abs(float(item[0]) - math.radians(angle)))[0]
                 svg = real_contours.contour_svg(
                     contours, ref_v, report=report, angle=chosen,
                     show_raw=show_raw, show_fft=show_fft, show_ref=show_ref,
+                    floor_z=floor,
                 )
                 selected = float(chosen)
             except Exception as exc:

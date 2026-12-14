@@ -20,6 +20,7 @@ from core.real_contours import (  # noqa: E402
     parse_contours,
     reference_silhouette,
     resample_contour,
+    lower_contour_bottom,
     smooth_contour,
 )
 
@@ -54,17 +55,19 @@ def main():
     fft_color = "#4FE0A0" if deck else "#2E8B57"
     ref_color = "#FF8A80" if deck else "#C0504D"
     diff_color = "#FF5252"
-    fig, axes = plt.subplots(3, 2, figsize=(11.5, 9.4), facecolor=bg)
+    fig, axes = plt.subplots(3, 2, figsize=(11.5, 10.4), facecolor=bg)
     for row, name in enumerate(MODELS):
         contours = parse_contours(DATA / name / "shadow" / "AllMergedContours")
         ref_v, _ref_f = load_reference(DATA / f"{name}.obj")
+        floor = float(ref_v[:, 2].min())
         result = compare_contours(contours, ref_v)
         worst = result["worst"]
         angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
-        q = contour_2d(points, angle)
-        fft = smooth_contour(q, "fft", 32, 5)
+        raw = contour_2d(points, angle)
+        model = lower_contour_bottom(raw, floor)
+        fft = smooth_contour(model, "fft", 32, 5)
         ref = reference_silhouette(ref_v, angle)
-        a = resample_contour(q, 720)
+        a = resample_contour(raw, 720)
         b = resample_contour(ref, 720)
         # distance from input samples to the reference polyline
         dist = []
@@ -85,7 +88,7 @@ def main():
             h_ref, = ax.plot(closed(ref)[:, 0], closed(ref)[:, 1], color=ref_color, lw=1.4, zorder=3, label="эталонный OBJ")
             h_fft, = ax.plot(closed(fft)[:, 0], closed(fft)[:, 1], color=fft_color, lw=1.7, zorder=4, label="мой контур (Фурье)")
             h_raw, = ax.plot(
-                closed(q)[:, 0], closed(q)[:, 1], color=raw_color, lw=1.8,
+                closed(raw)[:, 0], closed(raw)[:, 1], color=raw_color, lw=1.8,
                 linestyle=(0, (2.0, 4.2)), marker="o", markersize=2.2,
                 markevery=20, alpha=0.9, zorder=6, label="исходный шумный",
             )
@@ -110,7 +113,7 @@ def main():
                 ax.set_xlim(p[0] - pad, p[0] + pad)
                 ax.set_ylim(p[1] - pad, p[1] + pad)
                 ax.set_title("увеличение в точке максимального отклонения", fontsize=10, loc="left", color=fg)
-    fig.tight_layout(pad=0.55, rect=(0, 0, 1, 0.88))
+    fig.tight_layout(pad=0.55, rect=(0, 0, 1, 0.92), h_pad=1.6)
     path = ROOT / "img" / "deck_real_contours_overlay.png" if deck else OUT / "fig_real_contours_overlay.png"
     fig.savefig(path, dpi=190, facecolor=bg)
     plt.close(fig)

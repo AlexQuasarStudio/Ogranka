@@ -17,6 +17,7 @@ from core.real_contours import (  # noqa: E402
     contour_2d,
     contour_deviation,
     load_reference,
+    lower_contour_bottom,
     parse_contours,
     reference_silhouette,
     resample_contour,
@@ -51,12 +52,14 @@ def closed(poly):
 def main():
     contours = parse_contours(DATA / NAME / "shadow" / "AllMergedContours")
     ref_v, _ = load_reference(DATA / f"{NAME}.obj")
+    floor = float(ref_v[:, 2].min())
     worst = compare_contours(contours, ref_v)["worst"]
     angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
-    q = contour_2d(points, angle)
+    raw = contour_2d(points, angle)
+    q = lower_contour_bottom(raw, floor)
     fft = smooth_contour(q, "fft", 32, 5)
     ref = reference_silhouette(ref_v, angle)
-    a = resample_contour(q, 720)
+    a = resample_contour(raw, 720)
     b = resample_contour(ref, 720)
     dist = []
     nearest = []
@@ -73,7 +76,7 @@ def main():
     ax.plot(closed(ref)[:, 0], closed(ref)[:, 1], color="#FF8A80", lw=1.7, zorder=3, label="эталонный OBJ")
     ax.plot(closed(fft)[:, 0], closed(fft)[:, 1], color="#4FE0A0", lw=1.8, zorder=4, label="мой контур (Фурье)")
     ax.plot(
-        closed(q)[:, 0], closed(q)[:, 1], color="#FFD54F", lw=1.9,
+        closed(raw)[:, 0], closed(raw)[:, 1], color="#FFD54F", lw=1.9,
         linestyle=(0, (2.0, 4.2)), marker="o", markersize=2.4, markevery=20,
         zorder=6, label="исходный шумный",
     )
@@ -97,7 +100,7 @@ def main():
     inset.set_facecolor(BG)
     inset.plot(closed(ref)[:, 0], closed(ref)[:, 1], color="#FF8A80", lw=1.5, zorder=3)
     inset.plot(closed(fft)[:, 0], closed(fft)[:, 1], color="#4FE0A0", lw=1.6, zorder=4)
-    inset.plot(closed(q)[:, 0], closed(q)[:, 1], color="#FFD54F", lw=1.8,
+    inset.plot(closed(raw)[:, 0], closed(raw)[:, 1], color="#FFD54F", lw=1.8,
                linestyle=(0, (2.0, 4.2)), marker="o", markersize=2.1, markevery=10, zorder=6)
     inset.plot([p[0], qn[0]], [p[1], qn[1]], color="#FF5252", lw=2.3, marker="o", ms=3, zorder=7)
     pad = max(0.10, 5.0 * dmax)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
-from core.real_contours import compare_contours, contour_2d, contour_deviation, load_reference, parse_contours, reference_silhouette, smooth_contour  # noqa: E402
+from core.real_contours import compare_contours, contour_2d, contour_deviation, load_reference, lower_contour_bottom, parse_contours, reference_silhouette, smooth_contour  # noqa: E402
 
 DATA = ROOT / "reconstruct3D" / "real_data"
 OUT = ROOT / "Отчет"
@@ -28,11 +28,13 @@ def main():
     for i, name in enumerate(MODELS, 1):
         contours = parse_contours(model_folder(name) / "shadow" / "AllMergedContours")
         ref_v, _ref_f = load_reference(DATA / f"{name}.obj")
+        floor = float(ref_v[:, 2].min())
         result = compare_contours(contours, ref_v)
         worst = result["worst"]
         angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
         ref = reference_silhouette(ref_v, angle)
-        fft_metrics = contour_deviation(smooth_contour(contour_2d(points, angle), "fft", 32, 5), ref)
+        q = lower_contour_bottom(contour_2d(points, angle), floor)
+        fft_metrics = contour_deviation(smooth_contour(q, "fft", 32, 5), ref)
         rows.append([
             i, round(worst["angle_deg"], 3), worst["points"],
             round(worst["dmax"], 6), round(fft_metrics["dmax"], 6),
@@ -45,7 +47,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     DOCS.mkdir(exist_ok=True)
     with open(OUT / "contour-deviations.csv", "w", encoding="utf-8", newline="") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["образец", "угол, °", "точек", "dmax шум", "dmax Фурье", "mean шум", "mean Фурье", "RMSE шум", "RMSE Фурье", "средний dmax"])
         writer.writerows(rows)
 
