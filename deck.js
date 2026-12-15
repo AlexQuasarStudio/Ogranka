@@ -620,20 +620,20 @@ async function main() {
   s21.addText("Что показали метрики", { x: 7.25, y: 1.6, w: 5.15, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(s21, [
     "Плавный коллет-фасет убирает главный источник dmax",
-    "Без сглаживания — лучшая средняя точность",
-    "Опорная функция — меньший δV на всех трёх, dmax на 3-м",
+    "Без сглаживания — лучшие RMSE и δV на всех трёх",
+    "Опорная функция — меньший dmax на всех трёх образцах",
   ], { x: 7.25, y: 2.15, w: 5.15, h: 1.0, marginLeft: 0.25, fontSize: 11.5 });
   const metricRows = [
     [head("образец"), head("δV без"), head("δV r(α,z)"), head("RMSE без"), head("RMSE r(α,z)")],
-    [cell("1"), cell("0.13 %"), cell("0.03 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0078", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0084")],
-    [cell("2"), cell("0.51 %"), cell("0.29 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0085", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0089")],
-    [cell("3"), cell("0.70 %"), cell("0.52 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0076", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0077")],
+    [cell("1"), cell("0.52 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.68 %"), cell("0.0058", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0063")],
+    [cell("2"), cell("0.36 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.58 %"), cell("0.0036", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0046")],
+    [cell("3"), cell("0.04 %", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.22 %"), cell("0.0022", { fill: { color: "1E4D3A" }, color: "FFFFFF" }), cell("0.0026")],
   ];
   table(s21, metricRows, {
     x: 7.2, y: 3.55, w: 5.25, colW: [1.1, 1.0, 1.05, 1.0, 1.1], fontSize: 9.5,
     fontFace: FONT, color: P.ink, border: { pt: 0.5, color: P.line }, valign: "middle",
   });
-  s21.addText("dmax: 0.0339 / 0.0302 / 0.0268 (без), 0.0379 / 0.0324 / 0.0260 (опорная). Вершин: 4976–5416 и 4368–7504.", {
+  s21.addText("dmax: 0.0269 / 0.0163 / 0.0160 (без), 0.0267 / 0.0137 / 0.0121 (опорная). Вершин: 4607–4928 и 4088–6794.", {
     x: 7.25, y: 5.35, w: 5.1, h: 0.7, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
   });
   s21.addText("Худший контур: dmax 0.0325 (образец 2, 70.65°).", {
@@ -660,15 +660,15 @@ async function main() {
   K.card(sMin, 7.15, 1.35, 5.6, 2.15, CARD);
   sMin.addText("Что изменилось", { x: 7.5, y: 1.6, w: 4.9, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(sMin, [
-    "В 7–9 раз меньше треугольников",
-    "592–1149 вершин, 1111–2148 граней",
-    "δV растёт до 0.99–3.54 %",
+    "В 7–8 раз меньше треугольников",
+    "557–971 вершин, 1047–1831 граней",
+    "δV: 0.01–1.35 %",
   ], { x: 7.5, y: 2.1, w: 4.9, h: 1.2, marginLeft: 0.25, fontSize: 11.5 });
   const minRows = [
     [head("образец"), head("оболочка V/F"), head("минимум V/F"), head("δV"), head("RMSE")],
-    [cell("1"), cell("4368 / 8732"), cell("592 / 1111"), cell("0.99 %"), cell("0.0149")],
-    [cell("2"), cell("7189 / 14 374"), cell("1149 / 2148"), cell("1.14 %"), cell("0.0120")],
-    [cell("3"), cell("7504 / 15 004"), cell("898 / 1723"), cell("3.54 %"), cell("0.0262")],
+    [cell("1"), cell("4088 / 8172"), cell("557 / 1047"), cell("0.01 %"), cell("0.0088")],
+    [cell("2"), cell("6508 / 13 012"), cell("971 / 1801"), cell("1.35 %"), cell("0.0231")],
+    [cell("3"), cell("6794 / 13 584"), cell("961 / 1831"), cell("1.00 %"), cell("0.0121")],
   ];
   table(sMin, minRows, {
     x: 0.6, y: 3.85, w: 12.15, colW: [1.3, 3.2, 3.0, 2.1, 2.55], fontSize: 10.5,

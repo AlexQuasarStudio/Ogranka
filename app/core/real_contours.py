@@ -376,7 +376,7 @@ def _nearest_on_polyline(point, polygon):
     return q[i], float(d[i])
 
 
-def bottom_cap(verts, faces, ratio: float = 0.012, taper: float = 0.85, rings: int = 3):
+def bottom_cap(verts, faces, ratio: float = 0.020, taper: float = 0.90, rings: int = 3):
     """Close the lowest layer with a smooth, convex culet."""
     v = np.asarray(verts, float)
     if len(v) < 4 or ratio <= 0:
