@@ -489,16 +489,24 @@ def _svg_grid(box, bounds):
     for i in range(6):
         px = x + w * i / 5
         py = y + h * i / 5
-        parts.append(f'<line x1="{px:.1f}" y1="{y}" x2="{px:.1f}" y2="{y + h}" stroke="#E5E5E5" stroke-width="1"/>')
-        parts.append(f'<line x1="{x}" y1="{py:.1f}" x2="{x + w}" y2="{py:.1f}" stroke="#E5E5E5" stroke-width="1"/>')
-    parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="#777777" stroke-width="1.2"/>')
+        parts.append(f'<line x1="{px:.1f}" y1="{y}" x2="{px:.1f}" y2="{y + h}" stroke="var(--contour-grid, #E5E5E5)" stroke-width="1"/>')
+        parts.append(f'<line x1="{x}" y1="{py:.1f}" x2="{x + w}" y2="{py:.1f}" stroke="var(--contour-grid, #E5E5E5)" stroke-width="1"/>')
+    parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="var(--contour-frame, #777777)" stroke-width="1.2"/>')
     return "".join(parts)
 
 
+def _layer(name: str, shapes: list[str]) -> str:
+    return f'<g data-layer="{name}">' + "".join(shapes) + '</g>'
+
+
 def contour_svg(contours, ref_verts=None, report=None, angle=None,
-                show_raw: bool = True, show_fft: bool = True, show_ref: bool = True,
                 width=1000, height=640, floor_z=None):
-    """Self-contained SVG with a full overlay and an automatic zoom."""
+    """Self-contained SVG with a full overlay and an automatic zoom.
+
+    Every available layer (raw, FFT, reference) is always emitted and wrapped
+    in ``<g data-layer="…">`` so the viewer can hide/show layers without
+    rebuilding the SVG.
+    """
     report = report or contour_report(contours, ref_verts, floor_z=floor_z)
     if angle is None:
         angle = report["angle"]
@@ -507,8 +515,7 @@ def contour_svg(contours, ref_verts=None, report=None, angle=None,
     model = lower_contour_bottom(q, float(floor_z)) if floor_z is not None else q
     fft = smooth_contour(model, "fft", 32, 5)
     ref = reference_silhouette(ref_verts, float(angle)) if ref_verts is not None else None
-    ref_draw = ref if (ref is not None and show_ref) else None
-    target = ref_draw if ref_draw is not None else (fft if show_fft else q)
+    target = ref if ref is not None else fft
     a = resample_contour(q, 720)
     b = resample_contour(target, 720)
     dist = []
@@ -520,14 +527,10 @@ def contour_svg(contours, ref_verts=None, report=None, angle=None,
     i = int(np.argmax(dist))
     p, qn, dmax = a[i], nearest[i], float(dist[i])
     fft_dmax = float(report["fft"]["dmax"])
-    all_points = []
-    if show_raw:
-        all_points.append(np.asarray(q))
-    if show_fft:
-        all_points.append(np.asarray(fft))
-    if ref_draw is not None:
-        all_points.append(np.asarray(ref_draw))
-    all_points = np.vstack(all_points) if all_points else np.asarray(q)
+    all_points = [np.asarray(q), np.asarray(fft)]
+    if ref is not None:
+        all_points.append(np.asarray(ref))
+    all_points = np.vstack(all_points)
     lo = all_points.min(axis=0)
     hi = all_points.max(axis=0)
     pad = 0.06 * np.maximum(hi - lo, 1e-9)
@@ -536,11 +539,8 @@ def contour_svg(contours, ref_verts=None, report=None, angle=None,
     inset_box = (725, 120, 225, 225)
     zoom = max(0.10, 5.0 * dmax)
     inset_bounds = (p[0] - zoom, p[0] + zoom, p[1] - zoom, p[1] + zoom)
-    if ref_draw is not None:
+    if ref is not None:
         subtitle = f"dmax: исходный {dmax:.4f} · Фурье {fft_dmax:.4f}; красный отрезок — максимальное отклонение"
-        title = f"Сравнение контуров: α={np.degrees(angle):.2f}°"
-    elif ref is not None:
-        subtitle = "эталон скрыт; красный отрезок — максимальное изменение после Фурье"
         title = f"Сравнение контуров: α={np.degrees(angle):.2f}°"
     else:
         subtitle = f"эталон не найден; красный отрезок — максимальное изменение после Фурье ({dmax:.4f})"
@@ -551,58 +551,56 @@ def contour_svg(contours, ref_verts=None, report=None, angle=None,
         f'<clipPath id="contour-main"><rect x="{box[0]}" y="{box[1]}" width="{box[2]}" height="{box[3]}"/></clipPath>',
         f'<clipPath id="contour-inset"><rect x="{inset_box[0]}" y="{inset_box[1]}" width="{inset_box[2]}" height="{inset_box[3]}"/></clipPath>',
         '</defs>',
-        '<rect width="100%" height="100%" fill="#ffffff"/>',
-        f'<text x="24" y="28" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#111111">{title}</text>',
-        f'<text x="24" y="52" font-family="Arial, sans-serif" font-size="12" fill="#555555">{subtitle}</text>',
+        '<rect width="100%" height="100%" fill="var(--contour-bg, #ffffff)"/>',
+        f'<text x="24" y="28" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="var(--contour-title, #111111)">{title}</text>',
+        f'<text x="24" y="52" font-family="Arial, sans-serif" font-size="12" fill="var(--contour-sub, #555555)">{subtitle}</text>',
     ]
     legend_x = 25
-    if show_raw:
-        pieces.extend([
-            f'<line x1="{legend_x}" y1="68" x2="{legend_x + 23}" y2="68" stroke="#6A1B9A" stroke-width="2.8" stroke-dasharray="6 4"/>',
-            f'<text x="{legend_x + 29}" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">исходный шумный</text>',
-        ])
-        legend_x += 143
-    if show_fft:
-        pieces.extend([
-            f'<line x1="{legend_x}" y1="68" x2="{legend_x + 23}" y2="68" stroke="#2E8B57" stroke-width="2.2"/>',
-            f'<text x="{legend_x + 29}" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">Фурье + МНК</text>',
-        ])
-        legend_x += 124
-    if ref_draw is not None:
-        pieces.extend([
-            f'<line x1="{legend_x}" y1="68" x2="{legend_x + 23}" y2="68" stroke="#C0504D" stroke-width="2.2"/>',
-            f'<text x="{legend_x + 29}" y="72" font-family="Arial, sans-serif" font-size="11" fill="#333333">эталонный OBJ</text>',
-        ])
+    legend_raw = [
+        f'<line x1="{legend_x}" y1="68" x2="{legend_x + 23}" y2="68" stroke="var(--contour-raw, #6A1B9A)" stroke-width="2.8" stroke-dasharray="6 4"/>',
+        f'<text x="{legend_x + 29}" y="72" font-family="Arial, sans-serif" font-size="11" fill="var(--contour-text, #333333)">исходный шумный</text>',
+    ]
+    pieces.append(_layer("raw", legend_raw))
+    legend_x += 143
+    legend_fft = [
+        f'<line x1="{legend_x}" y1="68" x2="{legend_x + 23}" y2="68" stroke="var(--contour-fft, #2E8B57)" stroke-width="2.2"/>',
+        f'<text x="{legend_x + 29}" y="72" font-family="Arial, sans-serif" font-size="11" fill="var(--contour-text, #333333)">Фурье + МНК</text>',
+    ]
+    pieces.append(_layer("fft", legend_fft))
+    legend_x += 124
+    if ref is not None:
+        legend_ref = [
+            f'<line x1="{legend_x}" y1="68" x2="{legend_x + 23}" y2="68" stroke="var(--contour-ref, #C0504D)" stroke-width="2.2"/>',
+            f'<text x="{legend_x + 29}" y="72" font-family="Arial, sans-serif" font-size="11" fill="var(--contour-text, #333333)">эталонный OBJ</text>',
+        ]
+        pieces.append(_layer("ref", legend_ref))
     pieces.extend([
         _svg_grid(box, bounds),
-        '<text x="62" y="588" font-family="Arial, sans-serif" font-size="11" fill="#333333">u = x sin α + y cos α</text>',
-        '<text x="18" y="330" font-family="Arial, sans-serif" font-size="11" fill="#333333" transform="rotate(-90 18 330)">z</text>',
+        '<text x="62" y="588" font-family="Arial, sans-serif" font-size="11" fill="var(--contour-text, #333333)">u = x sin α + y cos α</text>',
+        '<text x="18" y="330" font-family="Arial, sans-serif" font-size="11" fill="var(--contour-text, #333333)" transform="rotate(-90 18 330)">z</text>',
     ])
-    main_shapes = []
-    if show_raw:
-        main_shapes.append(f'<path d="{_svg_path(q, box, bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.8" stroke-dasharray="6 4"/>')
-    if show_fft:
-        main_shapes.append(f'<path d="{_svg_path(fft, box, bounds)}" fill="none" stroke="#2E8B57" stroke-width="2.2"/>')
-    if ref_draw is not None:
-        main_shapes.append(f'<path d="{_svg_path(ref_draw, box, bounds)}" fill="none" stroke="#C0504D" stroke-width="2.2"/>')
-    main_shapes.append(_svg_line(p, qn, box, bounds, "#D62728", 3))
-    if show_raw:
-        for idx in range(0, len(a), 20):
-            x, y = _svg_map(a[idx], box, bounds)
-            main_shapes.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.1" fill="#6A1B9A"/>')
+
+    raw_main = [f'<path d="{_svg_path(q, box, bounds)}" fill="none" stroke="var(--contour-raw, #6A1B9A)" stroke-width="2.8" stroke-dasharray="6 4"/>']
+    for idx in range(0, len(a), 20):
+        x, y = _svg_map(a[idx], box, bounds)
+        raw_main.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.1" fill="var(--contour-raw, #6A1B9A)"/>')
+    main_shapes = [_layer("raw", raw_main)]
+    main_shapes.append(_layer("fft", [f'<path d="{_svg_path(fft, box, bounds)}" fill="none" stroke="var(--contour-fft, #2E8B57)" stroke-width="2.2"/>']))
+    if ref is not None:
+        main_shapes.append(_layer("ref", [f'<path d="{_svg_path(ref, box, bounds)}" fill="none" stroke="var(--contour-ref, #C0504D)" stroke-width="2.2"/>']))
+    main_shapes.append(_svg_line(p, qn, box, bounds, "var(--contour-diff, #D62728)", 3))
     pieces.append('<g clip-path="url(#contour-main)">' + "".join(main_shapes) + '</g>')
 
     pieces.append(_svg_grid(inset_box, inset_bounds))
-    inset_shapes = []
-    if show_raw:
-        inset_shapes.append(f'<path d="{_svg_path(q, inset_box, inset_bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.4" stroke-dasharray="5 4"/>')
-    if show_fft:
-        inset_shapes.append(f'<path d="{_svg_path(fft, inset_box, inset_bounds)}" fill="none" stroke="#2E8B57" stroke-width="2"/>')
-    if ref_draw is not None:
-        inset_shapes.append(f'<path d="{_svg_path(ref_draw, inset_box, inset_bounds)}" fill="none" stroke="#C0504D" stroke-width="2"/>')
-    inset_shapes.append(_svg_line(p, qn, inset_box, inset_bounds, "#D62728", 3))
+    inset_shapes = [
+        _layer("raw", [f'<path d="{_svg_path(q, inset_box, inset_bounds)}" fill="none" stroke="var(--contour-raw, #6A1B9A)" stroke-width="2.4" stroke-dasharray="5 4"/>']),
+        _layer("fft", [f'<path d="{_svg_path(fft, inset_box, inset_bounds)}" fill="none" stroke="var(--contour-fft, #2E8B57)" stroke-width="2"/>']),
+    ]
+    if ref is not None:
+        inset_shapes.append(_layer("ref", [f'<path d="{_svg_path(ref, inset_box, inset_bounds)}" fill="none" stroke="var(--contour-ref, #C0504D)" stroke-width="2"/>']))
+    inset_shapes.append(_svg_line(p, qn, inset_box, inset_bounds, "var(--contour-diff, #D62728)", 3))
     pieces.append('<g clip-path="url(#contour-inset)">' + "".join(inset_shapes) + '</g>')
-    pieces.append('<text x="725" y="108" font-family="Arial, sans-serif" font-size="13" fill="#111111">увеличение в точке dmax</text>')
+    pieces.append('<text x="725" y="108" font-family="Arial, sans-serif" font-size="13" fill="var(--contour-title, #111111)">увеличение в точке dmax</text>')
     pieces.append('</svg>')
     return "".join(pieces)
 

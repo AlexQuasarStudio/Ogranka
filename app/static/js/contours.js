@@ -31,7 +31,7 @@ function contourSummary(data) {
   }
   const f = data.fft || {};
   return `<h3>Худшее сечение</h3>
-    <p class="muted">Худшее сечение α = ${Number(data.angle_deg || 0).toFixed(2)}°, точек ${Number(data.points || 0)}. На сцене выбран α = ${Number(data.selected_angle_deg || 0).toFixed(2)}°. Перетаскивайте мышью, колесо — масштаб.</p>
+    <p class="muted">Худшее сечение α = ${Number(data.angle_deg || 0).toFixed(2)}°, точек ${Number(data.points || 0)}. На сцене выбран α = ${Number(data.selected_angle_deg || 0).toFixed(2)}°. Перетаскивайте мышью, колесо или кнопки +/− — масштаб.</p>
     <table><thead><tr><th>контур</th><th>dmax</th><th>mean</th><th>RMSE</th></tr></thead>
     <tbody>
       <tr><td>исходный</td><td>${contourValue(w.dmax)}</td><td>${contourValue(w.mean)}</td><td>${contourValue(w.rmse)}</td></tr>
@@ -75,7 +75,35 @@ function populateContourAngles(data) {
   }
 }
 
-async function loadContourStage() {
+function applyContourLayers() {
+  const svg = $("contourCanvas")?.querySelector("svg");
+  if (!svg) return;
+  const show = {
+    raw: $("contourRaw")?.checked !== false,
+    fft: $("contourFft")?.checked !== false,
+    ref: $("contourRef")?.checked !== false,
+  };
+  for (const node of svg.querySelectorAll("[data-layer]")) {
+    node.style.display = show[node.getAttribute("data-layer")] ? "" : "none";
+  }
+}
+
+function zoomContour(factor, cx, cy) {
+  const canvas = $("contourCanvas");
+  if (!canvas || !canvas.querySelector("svg")) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = cx == null ? rect.width / 2 : cx;
+  const my = cy == null ? rect.height / 2 : cy;
+  const before = contourState.scale;
+  const next = Math.min(12, Math.max(0.08, before * factor));
+  if (next === before) return;
+  contourState.x = mx - (mx - contourState.x) * (next / before);
+  contourState.y = my - (my - contourState.y) * (next / before);
+  contourState.scale = next;
+  applyContourTransform();
+}
+
+async function loadContourStage(fit = true) {
   const src = contourSource || contourModelSource();
   if (!src) {
     alert("Сравнение контуров доступно для папки с AllMergedContours");
@@ -84,30 +112,37 @@ async function loadContourStage() {
   contourSource = src;
   const canvas = $("contourCanvas");
   if (!canvas) return;
-  canvas.innerHTML = "<p>Строю наложение контуров…</p>";
-  $("contourSummary").innerHTML = "";
+  if (!canvas.querySelector("svg")) canvas.innerHTML = "<p>Строю наложение контуров…</p>";
+  $("contourSummary").textContent = "Обновляю метрики…";
   const angle = $("contourAngle")?.value;
-  const body = {
-    source: src,
-    show_raw: $("contourRaw")?.checked !== false,
-    show_fft: $("contourFft")?.checked !== false,
-    show_ref: $("contourRef")?.checked !== false,
-  };
+  const body = { source: src };
   if (angle) body.angle = Number(angle);
   try {
     const data = await apiPost("/api/contours", body);
     contourState.data = data;
     canvas.innerHTML = data.svg || "<p>Нет рисунка</p>";
     $("contourSummary").innerHTML = contourSummary(data);
-    populateContourAngles(data);
-    fitContourView();
-    requestAnimationFrame(() => {
+    const refChip = $("contourRef");
+    if (refChip) {
+      refChip.disabled = data.reference === false;
+      if (refChip.disabled) refChip.checked = false;
+    }
+    if (fit) populateContourAngles(data);
+    applyContourLayers();
+    if (fit) {
       fitContourView();
-      setTimeout(fitContourView, 80);
-      setTimeout(fitContourView, 350);
-    });
+      requestAnimationFrame(() => {
+        fitContourView();
+        setTimeout(fitContourView, 80);
+      });
+    } else {
+      applyContourTransform();
+    }
   } catch (err) {
-    canvas.innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
+    $("contourSummary").innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
+    if (!canvas.querySelector("svg")) {
+      canvas.innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
+    }
   }
 }
 
@@ -122,7 +157,7 @@ function openContourStage() {
   $("contourStage")?.classList.remove("hidden");
   const angle = $("contourAngle");
   if (angle) angle.innerHTML = "";
-  loadContourStage();
+  loadContourStage(true);
   setTimeout(fitContourView, 250);
   setTimeout(fitContourView, 800);
 }
@@ -228,10 +263,12 @@ document.addEventListener("DOMContentLoaded", () => {
   $("contourBack")?.addEventListener("click", closeContourStage);
   $("contourClose")?.addEventListener("click", closeContourStage);
   $("contourFit")?.addEventListener("click", fitContourView);
+  $("contourZoomIn")?.addEventListener("click", () => zoomContour(1.25));
+  $("contourZoomOut")?.addEventListener("click", () => zoomContour(1 / 1.25));
   $("contourZipStage")?.addEventListener("click", downloadContoursZip);
-  $("contourAngle")?.addEventListener("change", loadContourStage);
+  $("contourAngle")?.addEventListener("change", () => loadContourStage(false));
   for (const id of ["contourRaw", "contourFft", "contourRef"]) {
-    $(id)?.addEventListener("change", loadContourStage);
+    $(id)?.addEventListener("change", applyContourLayers);
   }
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeContourStage();

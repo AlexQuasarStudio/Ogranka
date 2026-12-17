@@ -30,7 +30,8 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 SAFE_NAME = re.compile(r"[^\w.\- ()\[\]+@,]+", re.UNICODE)
 
 
-_CONTOUR_CACHE: dict[tuple, tuple] = {}
+_CONTOUR_SOURCE_CACHE: dict[tuple, tuple] = {}
+_CONTOUR_SVG_CACHE: dict[tuple, str] = {}
 
 
 class ApiError(Exception):
@@ -306,6 +307,15 @@ class Handler(SimpleHTTPRequestHandler):
             raise ApiError("некорректный эталон")
         return source
 
+    def _contour_source_key(self, path: str, ref_path: str) -> tuple:
+        try:
+            return (path, os.path.getmtime(path), os.path.getsize(path),
+                    ref_path,
+                    os.path.getmtime(ref_path) if ref_path and os.path.isfile(ref_path) else 0,
+                    os.path.getsize(ref_path) if ref_path and os.path.isfile(ref_path) else 0)
+        except OSError:
+            return (path, ref_path)
+
     def api_contours(self):
         source = self._contour_source()
         body = getattr(self, "_contour_body", {})
@@ -315,18 +325,10 @@ class Handler(SimpleHTTPRequestHandler):
             angle = float(body["angle"]) if body.get("angle") is not None else None
         except (TypeError, ValueError):
             angle = None
-        show_raw = body.get("show_raw", True) is not False
-        show_fft = body.get("show_fft", True) is not False
-        show_ref = body.get("show_ref", True) is not False
-        try:
-            key = (path, os.path.getmtime(path), os.path.getsize(path),
-                   ref_path, os.path.getmtime(ref_path) if ref_path and os.path.isfile(ref_path) else 0,
-                   angle, show_raw, show_fft, show_ref)
-        except OSError:
-            key = (path, ref_path, angle, show_raw, show_fft, show_ref)
-        cached = _CONTOUR_CACHE.get(key)
+        src_key = self._contour_source_key(path, ref_path)
+        cached = _CONTOUR_SOURCE_CACHE.get(src_key)
         if cached is not None:
-            report, svg, selected = cached
+            contours, ref_v, floor, report = cached
         else:
             try:
                 contours = real_contours.parse_contours(path)
@@ -337,19 +339,26 @@ class Handler(SimpleHTTPRequestHandler):
                 report = real_contours.contour_report(
                     contours, ref_v, samples=240, floor_z=floor
                 )
-                chosen = report["angle"] if angle is None else min(
-                    contours, key=lambda item: abs(float(item[0]) - math.radians(angle)))[0]
-                svg = real_contours.contour_svg(
-                    contours, ref_v, report=report, angle=chosen,
-                    show_raw=show_raw, show_fft=show_fft, show_ref=show_ref,
-                    floor_z=floor,
-                )
-                selected = float(chosen)
             except Exception as exc:
                 raise ApiError(f"Не удалось сравнить контуры: {exc}") from exc
-            if len(_CONTOUR_CACHE) > 8:
-                _CONTOUR_CACHE.clear()
-            _CONTOUR_CACHE[key] = (report, svg, selected)
+            _CONTOUR_SOURCE_CACHE[src_key] = (contours, ref_v, floor, report)
+            if len(_CONTOUR_SOURCE_CACHE) > 8:
+                _CONTOUR_SOURCE_CACHE.clear()
+        chosen = report["angle"] if angle is None else min(
+            contours, key=lambda item: abs(float(item[0]) - math.radians(angle)))[0]
+        svg_key = (src_key, float(chosen))
+        svg = _CONTOUR_SVG_CACHE.get(svg_key)
+        if svg is None:
+            try:
+                svg = real_contours.contour_svg(
+                    contours, ref_v, report=report, angle=chosen, floor_z=floor,
+                )
+            except Exception as exc:
+                raise ApiError(f"Не удалось сравнить контуры: {exc}") from exc
+            _CONTOUR_SVG_CACHE[svg_key] = svg
+            if len(_CONTOUR_SVG_CACHE) > 32:
+                _CONTOUR_SVG_CACHE.clear()
+        selected = float(chosen)
         self._json({
             "name": source.get("name") or "контуры",
             "angle_deg": float(math.degrees(report["angle"])),

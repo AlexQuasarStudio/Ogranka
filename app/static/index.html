@@ -256,6 +256,10 @@
         <label class="chip contour-chip"><input type="checkbox" id="contourFft" checked><span>Фурье</span></label>
         <label class="chip contour-chip"><input type="checkbox" id="contourRef" checked><span>эталон</span></label>
         <button id="contourFit" type="button" title="Вписать в окно">Вписать</button>
+        <span class="contour-zoom" role="group" aria-label="Масштаб">
+          <button id="contourZoomOut" class="ghost contour-zoom-btn" type="button" title="Уменьшить (−)">−</button>
+          <button id="contourZoomIn" class="ghost contour-zoom-btn" type="button" title="Увеличить (+)">+</button>
+        </span>
         <button id="contourZipStage" type="button" title="Скачать контуры и сравнение в ZIP">ZIP</button>
         <button id="contourClose" class="help-close" type="button" title="Закрыть" aria-label="Закрыть"><svg class="icon"><use href="#i-close"/></svg></button>
       </div>

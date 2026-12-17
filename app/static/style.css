@@ -39,6 +39,17 @@
   --viewport-edge: #05070b;
   --overlay: rgba(3, 6, 11, .62);
 
+  --contour-bg: #10151d;
+  --contour-title: #dbe3ef;
+  --contour-sub: #90a0b8;
+  --contour-text: #c3cfdf;
+  --contour-grid: #1f2733;
+  --contour-frame: #33405a;
+  --contour-raw: #d0a2f2;
+  --contour-fft: #5ed8ab;
+  --contour-ref: #f07e7a;
+  --contour-diff: #ff5645;
+
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius: 12px;
@@ -82,6 +93,17 @@
   --viewport-bg: #eef2f8;
   --viewport-edge: #1b2333;
   --overlay: rgba(17, 24, 39, .38);
+
+  --contour-bg: #ffffff;
+  --contour-title: #111827;
+  --contour-sub: #566179;
+  --contour-text: #333333;
+  --contour-grid: #e8ecf3;
+  --contour-frame: #b3c0d4;
+  --contour-raw: #6A1B9A;
+  --contour-fft: #2E8B57;
+  --contour-ref: #C0504D;
+  --contour-diff: #D62728;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, .08);
   --shadow: 0 10px 30px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .06);
   --shadow-lg: 0 30px 80px rgba(15, 23, 42, .18), 0 0 0 1px rgba(15, 23, 42, .05);
@@ -882,8 +904,12 @@ body.shot-open { overflow: hidden; }
 .contour-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
 .contour-canvas {
   position: relative; min-width: 0; min-height: 0; overflow: hidden;
-  background: #ffffff; cursor: grab; touch-action: none; user-select: none;
+  background: var(--contour-bg, #ffffff); cursor: grab; touch-action: none; user-select: none;
 }
+.contour-zoom { display: inline-flex; gap: 4px; }
+.contour-zoom-btn { min-height: 28px; width: 30px; padding: 3px; font-size: 15px; line-height: 1; }
+.contour-canvas[data-tool="zoom-in"] { cursor: zoom-in; }
+.contour-canvas[data-tool="zoom-out"] { cursor: zoom-out; }
 .contour-canvas.dragging { cursor: grabbing; }
 .contour-canvas > svg { position: absolute; left: 0; top: 0; width: 1000px; height: 640px; max-width: none; transform-origin: 0 0; }
 .contour-canvas > p { margin: 18px; color: var(--text-2); font-size: 13px; }
