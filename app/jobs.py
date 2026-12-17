@@ -304,7 +304,7 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         methods.insert(0, "none")
     results = []
     if ref_v is not None:
-        results.append({
+        ref_result = {
             "id": f"m{mi}:ref",
             "label": "Эталон OBJ",
             "kind": "ref",
@@ -315,7 +315,19 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
             "faces": int(len(ref_f)),
             "points": int(len(ref_v)),
             "time": 0.0,
-        })
+        }
+        ref_parts = gemstone.detect_parts(ref_v, ref_f)
+        if ref_parts:
+            ref_result["parts"] = {k: ref_parts[k] for k in
+                                   ("culet", "girdle", "girdle_low", "girdle_high",
+                                    "table", "height", "girdle_width")}
+            try:
+                ref_facets = gemstone.facet_summary(ref_v, ref_f, ref_parts)
+                ref_result["facets"] = int(ref_facets["facets"])
+                ref_result["facet_boundaries"] = int(ref_facets["boundaries"])
+            except Exception as exc:
+                console_print("Разметка граней эталона не посчитана:", exc)
+        results.append(ref_result)
     for vi, method in enumerate(methods):
         report(f"контуры · {METHOD_NAMES[method]}", 0.08 + 0.82 * vi / max(1, len(methods)))
         started = time.time()
@@ -477,7 +489,7 @@ def _run_model(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         ]
         for future in futures:
             results.extend(future.result())
-    if source.get("kind") == "demo" and source.get("name") == "diamond":
+    if not (source.get("kind") == "demo" and source.get("name") != "diamond"):
         parts = gemstone.detect_parts(v, faces)
         if parts:
             summary = {k: parts[k] for k in
