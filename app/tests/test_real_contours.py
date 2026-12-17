@@ -148,6 +148,8 @@ class ContourExportTest(unittest.TestCase):
         svg = real_contours.contour_svg([(0.0, contour)], cube)
         self.assertTrue(svg.startswith("<svg"))
         self.assertIn("увеличение", svg)
+        self.assertIn('clip-path="url(#contour-main)"', svg)
+        self.assertIn('clip-path="url(#contour-inset)"', svg)
 
     def test_archive_without_reference(self):
         with tempfile.TemporaryDirectory() as root:
@@ -171,6 +173,20 @@ class ContourExportTest(unittest.TestCase):
             self.assertIn("raw/model.txt", zf.namelist())
             self.assertNotIn("reference/model.obj", zf.namelist())
             self.assertEqual(zf.read("raw/model.txt").decode(), payload)
+
+    def test_archive_name_with_cyrillic_is_http_safe(self):
+        from server import content_disposition
+        with tempfile.TemporaryDirectory() as root:
+            raw = os.path.join(root, "AllMergedContours")
+            with open(raw, "w", encoding="utf-8") as fh:
+                fh.write("# angle 0\n0 1 0\n0 -1 0\n")
+            _data, name = real_contours.contours_archive({
+                "path": raw, "name": "Бриллиант №1",
+            })
+        self.assertEqual(name, "Бриллиант_1-contours.zip")
+        header = content_disposition(name)
+        self.assertIn("filename*=UTF-8''", header)
+        header.encode("latin-1")  # HTTP header must stay latin-1 encodable
 
     def test_archive_contains_raw_and_svg(self):
         with tempfile.TemporaryDirectory() as root:

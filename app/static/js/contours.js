@@ -153,8 +153,16 @@ async function downloadContoursZip() {
     }
     const blob = await res.blob();
     const disposition = res.headers.get("Content-Disposition") || "";
-    const match = disposition.match(/filename="([^"]+)"/);
-    const name = match ? match[1] : `${src.name || "contours"}-contours.zip`;
+    const extended = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+    const plain = disposition.match(/filename="([^"]+)"/);
+    let name = plain ? plain[1] : `${src.name || "contours"}-contours.zip`;
+    if (extended) {
+      try {
+        name = decodeURIComponent(extended[1].replace(/^"|"$/g, ""));
+      } catch (err) {
+        name = plain ? plain[1] : name;
+      }
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

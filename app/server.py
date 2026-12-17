@@ -7,7 +7,7 @@ import os
 import re
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import jobs
 import live
@@ -48,6 +48,14 @@ def safe_filename(raw: str, default: str = "upload.obj") -> str:
     name = os.path.basename(unquote(raw or "").replace("\\", "/"))
     name = SAFE_NAME.sub("_", name).strip(" .")
     return name[:180] or default
+
+
+def content_disposition(filename: str) -> str:
+    """Attachment header safe for latin-1 with a UTF-8 name fallback."""
+    ascii_name = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("_") or "download"
+    if ascii_name == filename:
+        return f'attachment; filename="{ascii_name}"'
+    return f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(filename)}'
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -364,7 +372,7 @@ class Handler(SimpleHTTPRequestHandler):
             raise ApiError(f"Не удалось собрать архив: {exc}") from exc
         self._send(
             data, "application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+            headers={"Content-Disposition": content_disposition(name)},
         )
 
     def api_levels(self):

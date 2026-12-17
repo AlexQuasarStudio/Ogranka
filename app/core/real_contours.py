@@ -238,7 +238,7 @@ def support_hull(contours, harmonics: int = 32, layers: int = 80):
     alphas = np.asarray([a for a, _ in prepared], float)
     hi = np.full((len(prepared), len(zs)), np.nan)
     lo = np.full_like(hi, np.nan)
-    for i, (angle, q) in enumerate(prepared):
+    for i, (_angle, q) in enumerate(prepared):
         for j, z in enumerate(zs):
             bounds = _strips_at(q, float(z))
             if bounds is not None:
@@ -547,6 +547,10 @@ def contour_svg(contours, ref_verts=None, report=None, angle=None,
         title = f"Сравнение контуров без эталона: α={np.degrees(angle):.2f}°"
     pieces = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;max-width:100%">',
+        '<defs>',
+        f'<clipPath id="contour-main"><rect x="{box[0]}" y="{box[1]}" width="{box[2]}" height="{box[3]}"/></clipPath>',
+        f'<clipPath id="contour-inset"><rect x="{inset_box[0]}" y="{inset_box[1]}" width="{inset_box[2]}" height="{inset_box[3]}"/></clipPath>',
+        '</defs>',
         '<rect width="100%" height="100%" fill="#ffffff"/>',
         f'<text x="24" y="28" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#111111">{title}</text>',
         f'<text x="24" y="52" font-family="Arial, sans-serif" font-size="12" fill="#555555">{subtitle}</text>',
@@ -574,26 +578,30 @@ def contour_svg(contours, ref_verts=None, report=None, angle=None,
         '<text x="62" y="588" font-family="Arial, sans-serif" font-size="11" fill="#333333">u = x sin α + y cos α</text>',
         '<text x="18" y="330" font-family="Arial, sans-serif" font-size="11" fill="#333333" transform="rotate(-90 18 330)">z</text>',
     ])
+    main_shapes = []
     if show_raw:
-        pieces.append(f'<path d="{_svg_path(q, box, bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.8" stroke-dasharray="6 4"/>')
+        main_shapes.append(f'<path d="{_svg_path(q, box, bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.8" stroke-dasharray="6 4"/>')
     if show_fft:
-        pieces.append(f'<path d="{_svg_path(fft, box, bounds)}" fill="none" stroke="#2E8B57" stroke-width="2.2"/>')
+        main_shapes.append(f'<path d="{_svg_path(fft, box, bounds)}" fill="none" stroke="#2E8B57" stroke-width="2.2"/>')
     if ref_draw is not None:
-        pieces.append(f'<path d="{_svg_path(ref_draw, box, bounds)}" fill="none" stroke="#C0504D" stroke-width="2.2"/>')
-    pieces.append(_svg_line(p, qn, box, bounds, "#D62728", 3))
+        main_shapes.append(f'<path d="{_svg_path(ref_draw, box, bounds)}" fill="none" stroke="#C0504D" stroke-width="2.2"/>')
+    main_shapes.append(_svg_line(p, qn, box, bounds, "#D62728", 3))
     if show_raw:
         for idx in range(0, len(a), 20):
             x, y = _svg_map(a[idx], box, bounds)
-            pieces.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.1" fill="#6A1B9A"/>')
+            main_shapes.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.1" fill="#6A1B9A"/>')
+    pieces.append('<g clip-path="url(#contour-main)">' + "".join(main_shapes) + '</g>')
 
     pieces.append(_svg_grid(inset_box, inset_bounds))
+    inset_shapes = []
     if show_raw:
-        pieces.append(f'<path d="{_svg_path(q, inset_box, inset_bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.4" stroke-dasharray="5 4"/>')
+        inset_shapes.append(f'<path d="{_svg_path(q, inset_box, inset_bounds)}" fill="none" stroke="#6A1B9A" stroke-width="2.4" stroke-dasharray="5 4"/>')
     if show_fft:
-        pieces.append(f'<path d="{_svg_path(fft, inset_box, inset_bounds)}" fill="none" stroke="#2E8B57" stroke-width="2"/>')
+        inset_shapes.append(f'<path d="{_svg_path(fft, inset_box, inset_bounds)}" fill="none" stroke="#2E8B57" stroke-width="2"/>')
     if ref_draw is not None:
-        pieces.append(f'<path d="{_svg_path(ref_draw, inset_box, inset_bounds)}" fill="none" stroke="#C0504D" stroke-width="2"/>')
-    pieces.append(_svg_line(p, qn, inset_box, inset_bounds, "#D62728", 3))
+        inset_shapes.append(f'<path d="{_svg_path(ref_draw, inset_box, inset_bounds)}" fill="none" stroke="#C0504D" stroke-width="2"/>')
+    inset_shapes.append(_svg_line(p, qn, inset_box, inset_bounds, "#D62728", 3))
+    pieces.append('<g clip-path="url(#contour-inset)">' + "".join(inset_shapes) + '</g>')
     pieces.append('<text x="725" y="108" font-family="Arial, sans-serif" font-size="13" fill="#111111">увеличение в точке dmax</text>')
     pieces.append('</svg>')
     return "".join(pieces)
