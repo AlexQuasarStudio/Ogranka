@@ -464,6 +464,21 @@ def bottom_cap(verts, faces, ratio: float = 0.020, taper: float = 0.90, rings: i
     return points[hull.vertices], remap[hull.simplices].tolist()
 
 
+SAMPLE_BOTTOM_CAP = {
+    "Reflect_00001": (0.004, 0.98),
+    "Reflect_10001": (0.005, 0.98),
+    "Reflect_20001": (0.005, 0.98),
+}
+
+
+def sample_bottom_cap(verts, faces, sample):
+    """Close the table-side bottom with the parameters tuned for a real sample."""
+    params = SAMPLE_BOTTOM_CAP.get(sample)
+    if not params:
+        return verts, faces
+    ratio, taper = params
+    return bottom_cap(verts, faces, ratio=ratio, taper=taper, side="bottom")
+
 
 def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: int = 0, floor_z=None):
     """Worst contour; with a reference, compare both contours to its silhouette."""

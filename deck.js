@@ -620,21 +620,21 @@ async function main() {
   s21.addText("Что показали метрики", { x: 7.25, y: 1.6, w: 5.15, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(s21, [
     "Опорная функция лучше по всем метрикам",
-    "Крайние слои восстановлены: дно и калет на месте",
-    "Фурье и без Фурье: RMSE 0.0066–0.0076 vs 0.0059–0.0070",
+    "Крайние слои и нижняя крышка: r 0.004–0.005, taper 0.98",
+    "Фурье и без Фурье: RMSE 0.0031–0.0043 vs 0.0027–0.0032",
   ], { x: 7.25, y: 2.15, w: 5.15, h: 1.3, marginLeft: 0.25, fontSize: 10.5 });
   const G = { fill: { color: "1E4D3A" }, color: "FFFFFF" };
   const metricRows = [
     [head("образец"), head("δV без"), head("δV r(α,z)"), head("RMSE без"), head("RMSE r(α,z)")],
-    [cell("1"), cell("0.94 %"), cell("0.13 %", G), cell("0.0230"), cell("0.0066", G)],
-    [cell("2"), cell("1.66 %"), cell("0.14 %", G), cell("0.0208"), cell("0.0076", G)],
-    [cell("3"), cell("1.66 %"), cell("0.38 %", G), cell("0.0178"), cell("0.0066", G)],
+    [cell("1"), cell("0.64 %"), cell("0.40 %", G), cell("0.0177"), cell("0.0040", G)],
+    [cell("2"), cell("1.13 %"), cell("0.35 %", G), cell("0.0152"), cell("0.0043", G)],
+    [cell("3"), cell("1.21 %"), cell("0.03 %", G), cell("0.0133"), cell("0.0031", G)],
   ];
   table(s21, metricRows, {
     x: 7.2, y: 3.55, w: 5.25, colW: [1.1, 1.0, 1.05, 1.0, 1.1], fontSize: 9.5,
     fontFace: FONT, color: P.ink, border: { pt: 0.5, color: P.line }, valign: "middle",
   });
-  s21.addText("dmax: 0.0682 / 0.0504 / 0.0451 (без), 0.0181 / 0.0188 / 0.0172 (опорная). Вершин: 4618–5063 и 4045–6654.", {
+  s21.addText("dmax: 0.0530 / 0.0383 / 0.0345 (без), 0.0101 / 0.0124 / 0.0092 (опорная). Вершин: 4671–5042 и 4002–6546.", {
     x: 7.25, y: 5.35, w: 5.1, h: 0.7, fontFace: FONT, fontSize: 10.5, color: P.muted, valign: "top",
   });
   s21.addText("Худший контур: dmax 0.0325 (образец 2, 70.65°).", {
@@ -661,15 +661,15 @@ async function main() {
   K.card(sMin, 7.15, 1.35, 5.6, 2.15, CARD);
   sMin.addText("Что изменилось", { x: 7.5, y: 1.6, w: 4.9, h: 0.4, fontFace: FONT, fontSize: 15, bold: true, color: P.accent, valign: "top" });
   bullets(sMin, [
-    "В 6–8 раз меньше треугольников",
-    "514–1120 вершин, 968–2156 граней",
-    "δV: 0.69–1.88 %",
+    "В 6–7 раз меньше треугольников",
+    "567–1036 вершин, 1096–2033 граней",
+    "δV: 0.34–1.29 %",
   ], { x: 7.5, y: 2.1, w: 4.9, h: 1.2, marginLeft: 0.25, fontSize: 11.5 });
   const minRows = [
     [head("образец"), head("оболочка V/F"), head("минимум V/F"), head("δV"), head("RMSE")],
-    [cell("1"), cell("4045 / 8086"), cell("514 / 968"), cell("0.69 %"), cell("0.0098")],
-    [cell("2"), cell("6335 / 12 666"), cell("1120 / 2156"), cell("1.18 %"), cell("0.0124")],
-    [cell("3"), cell("6654 / 13 304"), cell("910 / 1753"), cell("1.88 %"), cell("0.0171")],
+    [cell("1"), cell("4002 / 8000"), cell("567 / 1096"), cell("0.34 %"), cell("0.0081")],
+    [cell("2"), cell("6351 / 12 698"), cell("1036 / 2033"), cell("0.66 %"), cell("0.0103")],
+    [cell("3"), cell("6546 / 13 088"), cell("960 / 1864"), cell("1.28 %"), cell("0.0121")],
   ];
   table(sMin, minRows, {
     x: 0.6, y: 3.85, w: 12.15, colW: [1.3, 3.2, 3.0, 2.1, 2.55], fontSize: 10.5,

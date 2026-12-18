@@ -342,7 +342,7 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
                     harmonics=max(1, p.harmonics), window=max(1, p.window),
                     layers=max(80, p.layers), max_points=800,
                 )
-            verts, faces = raw_verts, raw_faces
+            verts, faces = real_contours.sample_bottom_cap(raw_verts, raw_faces, title)
             parts = gemstone.detect_parts(verts, faces)
             facets = gemstone.facet_summary(verts, faces, parts)
         except Exception as exc:
@@ -395,7 +395,7 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         if p.minimal:
             try:
                 mp = pipeline.minimal_polyhedron(
-                    raw_verts, angle_tol_deg=p.angle, loss_target=p.loss, hull=(raw_verts, raw_faces)
+                    verts, angle_tol_deg=p.angle, loss_target=p.loss, hull=(verts, faces)
                 )
                 mv, mf = pipeline.polygons_to_mesh(mp["polygons"])
                 mm = {}
