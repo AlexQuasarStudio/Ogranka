@@ -555,8 +555,11 @@ class Viewer {
     this.facePart = null;
     if (this.parts && this.faceCentroids.length) {
       const p = this.parts;
-      const span = Number(p.table) - Number(p.culet);
-      const near = Math.abs(span) * 0.012;
+      const culet = Number(p.culet);
+      const table = Number(p.table);
+      const flipped = culet > table;
+      const span = Math.abs(table - culet);
+      const near = span * 0.012;
       const gLo = p.girdle_low != null ? Number(p.girdle_low) : Number(p.girdle);
       const gHi = p.girdle_high != null ? Number(p.girdle_high) : Number(p.girdle);
       const gMid = Number(p.girdle);
@@ -571,11 +574,17 @@ class Viewer {
       // Label from the face height interval, not a single centroid: this keeps
       // the same answer whether a girdle band is one polygon or N triangles.
       const zone = (z0, z1) => {
-        if (z1 <= Number(p.culet) + near) return "culet";
-        if (z0 >= Number(p.table) - near) return "table";
+        if (flipped) {
+          if (z0 >= culet - near) return "culet";
+          if (z1 <= table + near) return "table";
+        } else {
+          if (z1 <= culet + near) return "culet";
+          if (z0 >= table - near) return "table";
+        }
         if (z0 >= gLo - pad && z1 <= gHi + pad) return "girdle";
         const mid = (z0 + z1) * 0.5;
         if (mid >= gLo - pad && mid <= gHi + pad) return "girdle";
+        if (flipped) return mid > gMid ? "pavilion" : "crown";
         return mid < gMid ? "pavilion" : "crown";
       };
       const arr = new Float32Array(this.faceCentroids.length * 3);

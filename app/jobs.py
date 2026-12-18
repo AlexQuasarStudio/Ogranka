@@ -342,7 +342,7 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
                     harmonics=max(1, p.harmonics), window=max(1, p.window),
                     layers=max(80, p.layers), max_points=800,
                 )
-            verts, faces = real_contours.bottom_cap(raw_verts, raw_faces)
+            verts, faces = raw_verts, raw_faces
             parts = gemstone.detect_parts(verts, faces)
             facets = gemstone.facet_summary(verts, faces, parts)
         except Exception as exc:

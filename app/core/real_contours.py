@@ -251,20 +251,47 @@ def support_hull(contours, harmonics: int = 32, layers: int = 80):
     keep = np.all(np.isfinite(hi), axis=0) & np.all(np.isfinite(lo), axis=0)
     if not keep.any():
         raise ValueError("не удалось получить опорную функцию")
-    design, pinv = fourier_design(alphas, max(1, int(harmonics)))
-    hi = fourier_denoise_matrix(hi[:, keep].T, design, pinv).T
-    lo = fourier_denoise_matrix(lo[:, keep].T, design, pinv).T
-    cloud = []
-    used = 0
-    for j, z in enumerate(zs[keep]):
+    if int(harmonics) > 0:
+        design, pinv = fourier_design(alphas, int(harmonics))
+        hi = fourier_denoise_matrix(hi[:, keep].T, design, pinv).T
+        lo = fourier_denoise_matrix(lo[:, keep].T, design, pinv).T
+    else:
+        hi = hi[:, keep]
+        lo = lo[:, keep]
+    polygons = []
+    for j, _z in enumerate(zs[keep]):
         hs = []
         for i, angle in enumerate(alphas):
             direction = np.array([np.sin(angle), np.cos(angle)])
             hs.append(np.r_[direction, -hi[i, j]])
             hs.append(np.r_[-direction, lo[i, j]])
         polygon = _polygon(np.asarray(hs, float))
-        if polygon is None or len(polygon) < 3:
-            continue
+        polygons.append(polygon if polygon is not None and len(polygon) >= 3 else None)
+    valid = [j for j, polygon in enumerate(polygons) if polygon is not None]
+    if not valid:
+        raise ValueError("опорная функция не построена")
+    kept_z = zs[keep]
+    for j in [k for k, polygon in enumerate(polygons) if polygon is None]:
+        near = sorted(valid, key=lambda k: abs(k - j))[:2]
+        a, b = sorted(near)
+        t = (kept_z[j] - kept_z[a]) / (kept_z[b] - kept_z[a])
+        hi_col = hi[:, a] + (hi[:, b] - hi[:, a]) * t
+        lo_col = lo[:, a] + (lo[:, b] - lo[:, a]) * t
+        hs = []
+        for i, angle in enumerate(alphas):
+            direction = np.array([np.sin(angle), np.cos(angle)])
+            hs.append(np.r_[direction, -hi_col[i]])
+            hs.append(np.r_[-direction, lo_col[i]])
+        polygon = _polygon(np.asarray(hs, float))
+        if polygon is not None and len(polygon) >= 3:
+            polygons[j] = polygon
+    cloud = []
+    used = 0
+    for j, z in enumerate(kept_z):
+        polygon = polygons[j]
+        if polygon is None:
+            nearest = min(valid, key=lambda k: abs(k - j))
+            polygon = polygons[nearest]
         used += 1
         cloud.extend((float(x), float(y), float(z)) for x, y in polygon)
     if len(cloud) < 4:
@@ -376,16 +403,45 @@ def _nearest_on_polyline(point, polygon):
     return q[i], float(d[i])
 
 
-def bottom_cap(verts, faces, ratio: float = 0.020, taper: float = 0.90, rings: int = 3):
-    """Close the lowest layer with a smooth, convex culet."""
+def _culet_side(v) -> str:
+    """Pick the narrow end of a convex body: the culet, not the table."""
+    zmin, zmax = float(v[:, 2].min()), float(v[:, 2].max())
+    span = zmax - zmin
+    if span <= 0:
+        return "bottom"
+    slab = span * 0.05
+    centre = v[:, :2].mean(axis=0)
+
+    def mean_radius(pts):
+        if not len(pts):
+            return 0.0
+        return float(np.linalg.norm(pts[:, :2] - centre, axis=1).mean())
+
+    r_bottom = mean_radius(v[v[:, 2] <= zmin + slab])
+    r_top = mean_radius(v[v[:, 2] >= zmax - slab])
+    return "top" if r_top < r_bottom * 0.5 else "bottom"
+
+
+def bottom_cap(verts, faces, ratio: float = 0.020, taper: float = 0.90, rings: int = 3,
+               side: str = "auto"):
+    """Close the culet end with a smooth, convex cap.
+
+    Real scans are usually upside down (culet at ``z_max``, table at ``z_min``),
+    so ``side="auto"`` caps the narrower end; ``side="bottom"`` / ``"top"``
+    force a direction.
+    """
     v = np.asarray(verts, float)
     if len(v) < 4 or ratio <= 0:
         return v, faces
     span = float(v[:, 2].max() - v[:, 2].min())
     if span <= 0:
         return v, faces
-    zmin = float(v[:, 2].min())
-    bottom = v[np.abs(v[:, 2] - zmin) <= max(1e-7, span * 1e-7)]
+    zmin, zmax = float(v[:, 2].min()), float(v[:, 2].max())
+    if side not in ("bottom", "top"):
+        side = _culet_side(v)
+    z_edge = zmin if side == "bottom" else zmax
+    direction = -1.0 if side == "bottom" else 1.0
+    bottom = v[np.abs(v[:, 2] - z_edge) <= max(1e-7, span * 1e-7)]
     if len(bottom) < 3:
         return v, faces
     taper = min(1.0, max(0.05, float(taper)))
@@ -395,7 +451,7 @@ def bottom_cap(verts, faces, ratio: float = 0.020, taper: float = 0.90, rings: i
     for k in range(1, rings + 1):
         t = k / rings
         radius = np.sqrt(max(0.0, 1.0 - (1.0 - taper * taper) * t * t))
-        z = zmin - span * float(ratio) * t
+        z = z_edge + direction * span * float(ratio) * t
         extra.append(np.column_stack([
             centre[0] + (bottom[:, 0] - centre[0]) * radius,
             centre[1] + (bottom[:, 1] - centre[1]) * radius,

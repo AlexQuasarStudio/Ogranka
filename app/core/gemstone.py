@@ -71,17 +71,28 @@ def detect_parts(verts, faces, bins: int = 160):
     girdle = float((z[lo] + z[hi]) * 0.5)
     vv = np.asarray(verts, float)
     z0, z1 = float(vv[:, 2].min()), float(vv[:, 2].max())
+    slab = max(1e-9, (z1 - z0) * 0.05)
+    centre = vv[:, :2].mean(axis=0)
+    def mean_radius(points):
+        if not len(points):
+            return 0.0
+        return float(np.linalg.norm(points[:, :2] - centre, axis=1).mean())
+    r_low = mean_radius(vv[vv[:, 2] <= z0 + slab])
+    r_high = mean_radius(vv[vv[:, 2] >= z1 - slab])
+    flipped = r_high < r_low * 0.5
+    culet, table = (z1, z0) if flipped else (z0, z1)
     return {
-        "culet": z0,
+        "culet": culet,
         "girdle": girdle,
         "girdle_low": float(z[lo]),
         "girdle_high": float(z[hi]),
-        "table": z1,
+        "table": table,
         "height": z1 - z0,
         "girdle_width": float(width[i]),
         "girdle_area": float(area[i]),
-        "pavilion_height": girdle - z0,
-        "crown_height": z1 - girdle,
+        "pavilion_height": abs(girdle - culet),
+        "crown_height": abs(table - girdle),
+        "flipped": bool(flipped),
         "profile": prof,
     }
 
@@ -98,10 +109,19 @@ def classify_face(zmin, zmax, parts):
     lo_z, hi_z = sorted((float(zmin), float(zmax)))
     span = max(parts["height"], 1e-12)
     near = span * 0.012
-    if hi_z <= parts["culet"] + near:
-        return "culet"
-    if lo_z >= parts["table"] - near:
-        return "table"
+    culet = float(parts["culet"])
+    table = float(parts["table"])
+    flipped = culet > table
+    if flipped:
+        if lo_z >= culet - near:
+            return "culet"
+        if hi_z <= table + near:
+            return "table"
+    else:
+        if hi_z <= culet + near:
+            return "culet"
+        if lo_z >= table - near:
+            return "table"
     g_lo = float(parts.get("girdle_low", parts["girdle"]))
     g_hi = float(parts.get("girdle_high", parts["girdle"]))
     pad = max(near * 0.25, span * 0.002)
@@ -110,6 +130,8 @@ def classify_face(zmin, zmax, parts):
     mid = (lo_z + hi_z) * 0.5
     if g_lo - pad <= mid <= g_hi + pad:
         return "girdle"
+    if flipped:
+        return "pavilion" if mid > parts["girdle"] else "crown"
     return "pavilion" if mid < parts["girdle"] else "crown"
 
 

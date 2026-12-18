@@ -226,6 +226,22 @@ class BottomCapTest(unittest.TestCase):
         self.assertLess(float(v[:, 2].min()), -0.05)
         self.assertGreater(len(f), 0)
 
+    def test_auto_cap_goes_to_narrow_culet_end(self):
+        # Upside-down brilliant: wide table at z=0, narrow culet at z=2.
+        verts = np.array(
+            [[x, y, z] for z, half in ((0.0, 2.0), (2.0, 0.2))
+             for x in (-half, half) for y in (-half, half)],
+            float,
+        )
+        v, f = real_contours.bottom_cap(verts, [], ratio=0.05)
+        self.assertGreater(float(v[:, 2].max()), 2.05)
+        self.assertLess(float(v[:, 2].min()), 0.05)
+        self.assertGreater(len(f), 0)
+        # Explicit side still overrides the heuristic.
+        forced, _ = real_contours.bottom_cap(verts, [], ratio=0.05, side="bottom")
+        self.assertLess(float(forced[:, 2].min()), -0.05)
+        self.assertLess(float(forced[:, 2].max()), 2.05)
+
 
 class SurfaceMetricsTest(unittest.TestCase):
     def setUp(self):
