@@ -692,6 +692,29 @@ def save_run(models: list, run_id: str | None = None, only_new: list | None = No
     return folder
 
 
+def _refresh_parts(model: dict) -> None:
+    """Recompute part heights for saved results created before flipped parts."""
+    for result in model.get("results") or []:
+        if not isinstance(result, dict) or not result.get("parts"):
+            continue
+        mesh = result.get("mesh") or {}
+        verts, faces = mesh.get("v"), mesh.get("f")
+        if not verts or not faces:
+            continue
+        try:
+            parts = gemstone.detect_parts(np.asarray(verts, float), faces)
+        except Exception:
+            continue
+        if not parts:
+            continue
+        result["parts"] = {
+            k: parts[k] for k in
+            ("culet", "girdle", "girdle_low", "girdle_high",
+             "table", "height", "girdle_width",
+             "pavilion_height", "crown_height", "flipped")
+        }
+
+
 def load_all_models(runs_dir: str | None = None):
     """Models of every saved run, oldest run first (``None`` when empty)."""
     runs_dir = runs_dir or paths.RUNS
@@ -710,6 +733,9 @@ def load_all_models(runs_dir: str | None = None):
         except Exception:
             continue
         if isinstance(batch, list):
+            for model in batch:
+                if isinstance(model, dict):
+                    _refresh_parts(model)
             models.extend(batch)
     return models or None
 

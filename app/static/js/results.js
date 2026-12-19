@@ -65,7 +65,7 @@ async function renderModel() {
       const pavilion = p.pavilion_height != null ? p.pavilion_height : Math.abs(p.girdle - p.culet);
       const crown = p.crown_height != null ? p.crown_height : Math.abs(p.table - p.girdle);
       $("partsInfo").innerHTML =
-        `Части: ${dot("#e05a57", "коллет")} z=${f(p.culet)} · ` +
+        `Части: ${dot("#e05a57", "калет")} z=${f(p.culet)} · ` +
         `${dot("#5ba85a", "павильон")} ${f(pavilion)} · ` +
         `${dot("#f2994a", "рундист")} z=${f(p.girdle)} · ` +
         `${dot("#4f9bd9", "корона")} ${f(crown)} · ` +

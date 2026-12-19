@@ -42,13 +42,13 @@ def vertices_dodecahedron():
 
 def vertices_diamond(sides=10, r_table=0.8, r_girdle=1.7, z_girdle=2.05,
                      girdle_h=0.1, r_culet=0.1, height=3.0):
-    """Бриллиант короной вверх: площадка, корона, рундист, павильон, колет."""
+    """Бриллиант короной вверх: площадка, корона, рундист, павильон, калет."""
     v = []
     rings = (
         (r_table, height),                      # площадка (table)
         (r_girdle, z_girdle),                   # верх рундиста
         (r_girdle, z_girdle - girdle_h),        # низ рундиста
-        (r_culet, 0.0),                         # колет (culet)
+        (r_culet, 0.0),                         # калет (culet)
     )
     for r, z in rings:
         for k in range(sides):

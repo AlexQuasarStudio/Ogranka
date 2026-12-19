@@ -168,7 +168,7 @@ def prepare_source(source: dict, report=None):
     if len(v) < 4:
         raise ValueError("меньше четырёх точек")
     say("нормализация", 0.04)
-    v = pipeline.normalize_mesh(v, flip=True)
+    v = pipeline.normalize_mesh(v, flip=False)
     say("выпуклая оболочка", 0.06)
     v, faces = pipeline.hull(v)
     return v, faces, source.get("name") or os.path.basename(path)
