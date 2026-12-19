@@ -13,6 +13,8 @@ from PIL import Image, ImageChops
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 from core.real_contours import (  # noqa: E402
+    CONTOUR_BOTTOM_FRACTION,
+    CONTOUR_HARMONICS,
     compare_contours,
     contour_2d,
     contour_deviation,
@@ -56,8 +58,8 @@ def main():
     worst = compare_contours(contours, ref_v)["worst"]
     angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
     raw = contour_2d(points, angle)
-    q = lower_contour_bottom(raw, floor)
-    fft = smooth_contour(q, "fft", 32, 5)
+    q = lower_contour_bottom(raw, floor, fraction=CONTOUR_BOTTOM_FRACTION)
+    fft = smooth_contour(q, "fft", CONTOUR_HARMONICS, 5)
     ref = reference_silhouette(ref_v, angle)
     a = resample_contour(raw, 720)
     b = resample_contour(ref, 720)

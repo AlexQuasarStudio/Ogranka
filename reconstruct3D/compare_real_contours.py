@@ -9,7 +9,18 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
-from core.real_contours import compare_contours, contour_2d, contour_deviation, load_reference, lower_contour_bottom, parse_contours, reference_silhouette, smooth_contour  # noqa: E402
+from core.real_contours import (  # noqa: E402
+    CONTOUR_BOTTOM_FRACTION,
+    CONTOUR_HARMONICS,
+    compare_contours,
+    contour_2d,
+    contour_deviation,
+    load_reference,
+    lower_contour_bottom,
+    parse_contours,
+    reference_silhouette,
+    smooth_contour,
+)
 
 DATA = ROOT / "reconstruct3D" / "real_data"
 OUT = ROOT / "Отчет"
@@ -34,17 +45,21 @@ def main():
         result = compare_contours(contours, ref_v)
         worst = result["worst"]
         angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
-        q = lower_contour_bottom(contour_2d(points, angle), floor)
+        q = lower_contour_bottom(
+            contour_2d(points, angle), floor, fraction=CONTOUR_BOTTOM_FRACTION
+        )
         ref = reference_silhouette(ref_v, angle)
-        fft_metrics = contour_deviation(smooth_contour(q, "fft", 32, 5), ref)
+        fft_metrics = contour_deviation(smooth_contour(q, "fft", CONTOUR_HARMONICS, 5), ref)
 
         means = {"fft": []}
         for a, pts in contours:
-            model = lower_contour_bottom(contour_2d(pts, a), floor)
+            model = lower_contour_bottom(
+                contour_2d(pts, a), floor, fraction=CONTOUR_BOTTOM_FRACTION
+            )
             ref_a = reference_silhouette(ref_v, a)
             for method in means:
                 means[method].append(
-                    contour_deviation(smooth_contour(model, method, 32, 5), ref_a)["dmax"]
+                    contour_deviation(smooth_contour(model, method, CONTOUR_HARMONICS, 5), ref_a)["dmax"]
                 )
         mean_fft = float(np.mean(means["fft"]))
         rows.append([
@@ -78,7 +93,7 @@ def main():
         "# Отклонение контуров от эталонных силуэтов",
         "",
         "Для каждого угла входной контур сравнивается с силуэтом эталонного OBJ;",
-        "низ контура Фурье опущен до `z_min` эталона, исходный контур не меняется.",
+        "низ контура Фурье опущен наполовину к `z_min` эталона, исходный контур не меняется.",
         "В таблице — контур с максимальным `dmax` исходного шума и средний `dmax` по всем углам.",
         "",
         "| " + " | ".join(header) + " |",

@@ -133,7 +133,13 @@ class ContourFloorTest(unittest.TestCase):
         floored = real_contours.contour_report([(0.0, contour)], cube, floor_z=0.0)
         self.assertAlmostEqual(plain["worst"]["dmax"], floored["worst"]["dmax"], places=9)
         self.assertLess(floored["fft"]["dmax"], plain["fft"]["dmax"])
-        self.assertAlmostEqual(floored["fft"]["dmax"], 0.0, places=6)
+        self.assertGreater(floored["fft"]["dmax"], 0.0)
+
+    def test_fraction_lowers_half_gap(self):
+        q = np.array([[-1.0, 0.2], [1.0, 0.2], [1.0, 2.0], [-1.0, 2.0]])
+        out = real_contours.lower_contour_bottom(q, 0.0, fraction=0.5)
+        self.assertAlmostEqual(float(out[:, 1].min()), 0.1, places=9)
+        self.assertAlmostEqual(float(out[:, 1].max()), 2.0, places=9)
 
 
 class ContourExportTest(unittest.TestCase):

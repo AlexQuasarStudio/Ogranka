@@ -320,7 +320,8 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         if ref_parts:
             ref_result["parts"] = {k: ref_parts[k] for k in
                                    ("culet", "girdle", "girdle_low", "girdle_high",
-                                    "table", "height", "girdle_width")}
+                                    "table", "height", "girdle_width",
+                                    "pavilion_height", "crown_height", "flipped")}
             try:
                 ref_facets = gemstone.facet_summary(ref_v, ref_f, ref_parts)
                 ref_result["facets"] = int(ref_facets["facets"])
@@ -387,7 +388,8 @@ def _run_contours(mi, n_models, source, p: RunParams) -> tuple[str, list]:
             "layers": used,
             "parts": ({k: parts[k] for k in
                        ("culet", "girdle", "girdle_low", "girdle_high",
-                        "table", "height", "girdle_width")}
+                        "table", "height", "girdle_width",
+                        "pavilion_height", "crown_height", "flipped")}
                       if parts else None),
             "facets": int(facets["facets"]) if facets else None,
             "facet_boundaries": int(facets["boundaries"]) if facets else None,
@@ -494,7 +496,8 @@ def _run_model(mi, n_models, source, p: RunParams) -> tuple[str, list]:
         if parts:
             summary = {k: parts[k] for k in
                        ("culet", "girdle", "girdle_low", "girdle_high",
-                        "table", "height", "girdle_width")}
+                        "table", "height", "girdle_width",
+                        "pavilion_height", "crown_height", "flipped")}
             for item in results:
                 item["parts"] = summary
     mreport("модель готова", 0.96)

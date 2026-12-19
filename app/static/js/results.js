@@ -62,11 +62,13 @@ async function renderModel() {
       const p = withParts.parts;
       const f = (v) => (v == null ? "—" : (+v).toFixed(3));
       const dot = (color, label) => `<span class="part-dot" style="background:${color}"></span>${label}`;
+      const pavilion = p.pavilion_height != null ? p.pavilion_height : Math.abs(p.girdle - p.culet);
+      const crown = p.crown_height != null ? p.crown_height : Math.abs(p.table - p.girdle);
       $("partsInfo").innerHTML =
         `Части: ${dot("#e05a57", "коллет")} z=${f(p.culet)} · ` +
-        `${dot("#5ba85a", "павильон")} ${f(p.girdle - p.culet)} · ` +
+        `${dot("#5ba85a", "павильон")} ${f(pavilion)} · ` +
         `${dot("#f2994a", "рундист")} z=${f(p.girdle)} · ` +
-        `${dot("#4f9bd9", "корона")} ${f(p.table - p.girdle)} · ` +
+        `${dot("#4f9bd9", "корона")} ${f(crown)} · ` +
         `${dot("#f2c94c", "площадка")} z=${f(p.table)}` +
         (withParts.facets ? ` · граней ${withParts.facets}` : "");
     }

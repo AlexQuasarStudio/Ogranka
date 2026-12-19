@@ -13,6 +13,9 @@ from qhull_compat import ConvexHull
 from .denoise import fourier_design, fourier_denoise_matrix
 from .geometry import parse_obj
 
+CONTOUR_HARMONICS = 128
+CONTOUR_BOTTOM_FRACTION = 0.5
+
 
 def parse_contours(path: str | Path) -> list[tuple[float, np.ndarray]]:
     text = Path(path).read_text(encoding="utf-8", errors="ignore").replace("\r", "\n")
@@ -53,20 +56,26 @@ def contour_2d(points: np.ndarray, angle: float) -> np.ndarray:
     return np.column_stack([u, points[:, 2]])
 
 
-def lower_contour_bottom(points2d: np.ndarray, target_z: float, tol: float = 1e-4) -> np.ndarray:
-    """Lower the flat bottom edge of a 2D contour to ``target_z``.
+def lower_contour_bottom(points2d: np.ndarray, target_z: float, tol: float = 1e-4,
+                         fraction: float = 1.0) -> np.ndarray:
+    """Lower the flat bottom edge of a 2D contour toward ``target_z``.
 
     Scanner views end at the support plane and leave the bottom above the
     reference.  Only points already on the lowest horizontal edge are moved;
     the side edges are stretched, so the contour stays closed and convex.
+    ``fraction`` sets the share of the measured gap to close.
     """
     q = np.asarray(points2d, float).copy()
     if len(q) < 3:
         return q
     zmin = float(q[:, 1].min())
     span = float(q[:, 1].max() - zmin)
-    target = min(float(target_z), zmin)
+    target = float(target_z)
     if span <= 0 or target >= zmin:
+        return q
+    fraction = min(1.0, max(0.0, float(fraction)))
+    target = zmin - fraction * (zmin - target)
+    if target >= zmin:
         return q
     mask = q[:, 1] <= zmin + max(1e-9, float(tol) * span)
     q[mask, 1] = target
@@ -490,8 +499,9 @@ def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: i
         rows = []
         for angle, points in items:
             q = contour_2d(points, float(angle))
-            model = lower_contour_bottom(q, float(floor_z)) if floor_z is not None else q
-            fft = smooth_contour(model, "fft", 32, 5)
+            model = (lower_contour_bottom(q, float(floor_z), fraction=CONTOUR_BOTTOM_FRACTION)
+                     if floor_z is not None else q)
+            fft = smooth_contour(model, "fft", CONTOUR_HARMONICS, 5)
             metrics = contour_deviation(fft, q, samples)
             rows.append({
                 "angle": float(angle),
@@ -515,9 +525,10 @@ def contour_report(contours, ref_verts=None, samples: int = 720, max_contours: i
     worst = result["worst"]
     angle, points = min(contours, key=lambda item: abs(item[0] - worst["angle"]))
     q = contour_2d(points, float(angle))
-    model = lower_contour_bottom(q, float(floor_z)) if floor_z is not None else q
+    model = (lower_contour_bottom(q, float(floor_z), fraction=CONTOUR_BOTTOM_FRACTION)
+             if floor_z is not None else q)
     ref = reference_silhouette(ref_verts, float(angle))
-    fft = smooth_contour(model, "fft", 32, 5)
+    fft = smooth_contour(model, "fft", CONTOUR_HARMONICS, 5)
     fft_metrics = contour_deviation(fft, ref, samples)
     return {
         **result,
@@ -583,8 +594,9 @@ def contour_svg(contours, ref_verts=None, report=None, angle=None,
         angle = report["angle"]
     angle, points = min(contours, key=lambda item: abs(item[0] - float(angle)))
     q = contour_2d(points, float(angle))
-    model = lower_contour_bottom(q, float(floor_z)) if floor_z is not None else q
-    fft = smooth_contour(model, "fft", 32, 5)
+    model = (lower_contour_bottom(q, float(floor_z), fraction=CONTOUR_BOTTOM_FRACTION)
+             if floor_z is not None else q)
+    fft = smooth_contour(model, "fft", CONTOUR_HARMONICS, 5)
     ref = reference_silhouette(ref_verts, float(angle)) if ref_verts is not None else None
     target = ref if ref is not None else fft
     a = resample_contour(q, 720)
@@ -699,7 +711,7 @@ def contours_archive(source: dict) -> tuple[bytes, str]:
     rows = []
     for angle, points in contours:
         q = contour_2d(points, float(angle))
-        fft = smooth_contour(q, "fft", 32, 5)
+        fft = smooth_contour(q, "fft", CONTOUR_HARMONICS, 5)
         xyz = to_3d(fft, float(angle))
         smoothed.append((float(angle), xyz))
         if ref_v is not None:
@@ -732,7 +744,7 @@ def contours_archive(source: dict) -> tuple[bytes, str]:
         readme = """Архив контуров Огранки
 
 raw/AllMergedContours — исходный шумный контур.
-smoothed/fft-AllMergedContours — тот же контур после Фурье + МНК (32 гармоники).
+smoothed/fft-AllMergedContours — тот же контур после Фурье + МНК (128 гармоник).
 reference/reference.obj — эталонный OBJ, если он был найден рядом с папкой.
 comparison.csv — dmax, mean и RMSE для каждого угла: шум и Фурье.
 comparison.svg — наложение исходного, Фурье и эталонного контуров для худшего сечения.
@@ -742,7 +754,7 @@ worst.csv — краткая сводка по худшему сечению.
         readme = """Архив контуров Огранки (без эталонного OBJ)
 
 raw/AllMergedContours — исходный шумный контур.
-smoothed/fft-AllMergedContours — тот же контур после Фурье + МНК (32 гармоники).
+smoothed/fft-AllMergedContours — тот же контур после Фурье + МНК (128 гармоник).
 comparison.csv — отличие Фурье-контура от исходного для каждого угла.
 comparison.svg — наложение исходного и Фурье-контуров для сечения с максимальным изменением.
 worst.csv — краткая сводка по этому сечению.

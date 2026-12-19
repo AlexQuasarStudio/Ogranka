@@ -22,6 +22,23 @@ class GemstonePartsTest(unittest.TestCase):
         self.assertIn("crown", labels)
         self.assertIn("pavilion", labels)
 
+    def test_flipped_parts_heights_are_positive(self):
+        from sources import demo_body
+        from core import pipeline
+        v = pipeline.normalize_mesh(demo_body("diamond"), flip=False).copy()
+        v[:, 2] *= -1
+        v, f = pipeline.hull(v)
+        parts = detect_parts(v, f)
+        self.assertTrue(parts["flipped"])
+        self.assertGreater(parts["culet"], parts["table"])
+        self.assertAlmostEqual(parts["pavilion_height"], 2.0, delta=0.01)
+        self.assertAlmostEqual(parts["crown_height"], 1.0, delta=0.01)
+        self.assertEqual(classify_z(parts["culet"], parts), "culet")
+        self.assertEqual(classify_z(parts["table"], parts), "table")
+        labels = label_faces(v, f, parts)
+        self.assertIn("crown", labels)
+        self.assertIn("pavilion", labels)
+
 
 class FacetClusteringTest(unittest.TestCase):
     def test_cube_has_six_facets(self):
